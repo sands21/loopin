@@ -5,6 +5,8 @@ import { NextRequest, NextResponse } from 'next/server'
 export async function GET(request: NextRequest) {
   const requestUrl = new URL(request.url)
   const code = requestUrl.searchParams.get('code')
+  const requestedNext = requestUrl.searchParams.get('next')
+  const next = requestedNext?.startsWith('/') ? requestedNext : '/'
 
   if (code) {
     const cookieStore = await cookies()
@@ -36,5 +38,5 @@ export async function GET(request: NextRequest) {
   }
 
   // URL to redirect to after sign in process completes
-  return NextResponse.redirect(new URL('/dashboard', request.url))
-} 
+  return NextResponse.redirect(new URL(next, request.url))
+}

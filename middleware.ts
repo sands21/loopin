@@ -36,14 +36,21 @@ export async function middleware(req: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
-  // Redirect to login if accessing protected routes without authenticated user
-  if (!user && (req.nextUrl.pathname.startsWith('/dashboard') || req.nextUrl.pathname.startsWith('/threads'))) {
-    return NextResponse.redirect(new URL('/login', req.url))
+  // Reading is public. Only member-only actions and personal areas require auth.
+  const isProtectedRoute =
+    req.nextUrl.pathname.startsWith('/dashboard') ||
+    req.nextUrl.pathname.startsWith('/activity') ||
+    req.nextUrl.pathname.startsWith('/profile')
+
+  if (!user && isProtectedRoute) {
+    const loginUrl = new URL('/login', req.url)
+    loginUrl.searchParams.set('next', `${req.nextUrl.pathname}${req.nextUrl.search}`)
+    return NextResponse.redirect(loginUrl)
   }
 
   return response
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*', '/threads/:path*'],
-} 
+  matcher: ['/dashboard/:path*', '/activity/:path*', '/profile/:path*', '/threads/:path*'],
+}

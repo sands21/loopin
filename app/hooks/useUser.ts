@@ -3,6 +3,9 @@ import { supabase } from "@/lib/supabase/client";
 import type { User, Session } from "@supabase/supabase-js";
 import { Profile } from "@/lib/supabase/types";
 
+const publicProfileColumns =
+  "id,display_name,avatar_url,bio,created_at,post_count,thread_count,role";
+
 interface UseUserReturn {
   user: User | null;
   session: Session | null;
@@ -35,11 +38,13 @@ export function useUser(): UseUserReturn {
         // Fetch user profile with role
         const { data: profileData } = await supabase
           .from('profiles')
-          .select('*')
+          .select(publicProfileColumns)
           .eq('id', user.id)
           .single();
         
-        profile = profileData;
+        profile = profileData
+          ? { ...profileData, email: user.email ?? "" } as Profile
+          : null;
       }
       
       setAuthState({
@@ -60,11 +65,13 @@ export function useUser(): UseUserReturn {
         // Fetch user profile with role
         const { data: profileData } = await supabase
           .from('profiles')
-          .select('*')
+          .select(publicProfileColumns)
           .eq('id', session.user.id)
           .single();
         
-        profile = profileData;
+        profile = profileData
+          ? { ...profileData, email: session.user.email ?? "" } as Profile
+          : null;
       }
       
       setAuthState({
@@ -89,4 +96,4 @@ export function useUser(): UseUserReturn {
     canModerate,
     isAdmin,
   };
-} 
+}
