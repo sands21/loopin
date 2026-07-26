@@ -1,5 +1,6 @@
 import { supabase } from './supabase/client'
 import { Thread, Category } from './supabase/types'
+import { toggleContributionUpvote } from './community-actions'
 
 // Predefined categories
 export const CATEGORIES: Category[] = [
@@ -197,87 +198,17 @@ export function getSiteUrl(): string {
 
 // Voting utility functions
 export async function voteOnThread(threadId: string, voteType: -1 | 1) {
-  try {
-    // First try to update existing vote
-    const { data: existingVote } = await supabase
-      .from('votes')
-      .select('*')
-      .eq('thread_id', threadId)
-      .eq('user_id', (await supabase.auth.getUser()).data.user?.id)
-      .single()
-
-    if (existingVote) {
-      if (existingVote.vote_type === voteType) {
-        // Same vote type - remove vote
-        const { error } = await supabase
-          .from('votes')
-          .delete()
-          .eq('id', existingVote.id)
-        if (error) throw error
-      } else {
-        // Different vote type - update vote
-        const { error } = await supabase
-          .from('votes')
-          .update({ vote_type: voteType, updated_at: new Date().toISOString() })
-          .eq('id', existingVote.id)
-        if (error) throw error
-      }
-    } else {
-      // No existing vote - create new vote
-      const { error } = await supabase
-        .from('votes')
-        .insert({
-          thread_id: threadId,
-          vote_type: voteType,
-          user_id: (await supabase.auth.getUser()).data.user?.id
-        })
-      if (error) throw error
-    }
-  } catch (error) {
-    throw error
+  if (voteType !== 1) {
+    throw new Error('Loopin supports positive upvotes only.')
   }
+  return toggleContributionUpvote('thread', threadId)
 }
 
 export async function voteOnPost(postId: string, voteType: -1 | 1) {
-  try {
-    // First try to update existing vote
-    const { data: existingVote } = await supabase
-      .from('votes')
-      .select('*')
-      .eq('post_id', postId)
-      .eq('user_id', (await supabase.auth.getUser()).data.user?.id)
-      .single()
-
-    if (existingVote) {
-      if (existingVote.vote_type === voteType) {
-        // Same vote type - remove vote
-        const { error } = await supabase
-          .from('votes')
-          .delete()
-          .eq('id', existingVote.id)
-        if (error) throw error
-      } else {
-        // Different vote type - update vote
-        const { error } = await supabase
-          .from('votes')
-          .update({ vote_type: voteType, updated_at: new Date().toISOString() })
-          .eq('id', existingVote.id)
-        if (error) throw error
-      }
-    } else {
-      // No existing vote - create new vote
-      const { error } = await supabase
-        .from('votes')
-        .insert({
-          post_id: postId,
-          vote_type: voteType,
-          user_id: (await supabase.auth.getUser()).data.user?.id
-        })
-      if (error) throw error
-    }
-  } catch (error) {
-    throw error
+  if (voteType !== 1) {
+    throw new Error('Loopin supports positive upvotes only.')
   }
+  return toggleContributionUpvote('post', postId)
 }
 
 export async function getUserVote(threadId?: string, postId?: string) {
@@ -488,4 +419,4 @@ export function getCategoryById(categoryId: string): Category | undefined {
 export function getCategoryColor(categoryId: string): string {
   const category = getCategoryById(categoryId)
   return category?.color || 'bg-gray-500'
-} 
+}

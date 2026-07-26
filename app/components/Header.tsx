@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -13,6 +13,8 @@ import {
 
 import { LoopMark } from "@/app/components/brand/LoopMark";
 import { useUser } from "@/app/hooks/useUser";
+import type { ClaimableIdentity } from "@/lib/community-types";
+import { supabase } from "@/lib/supabase/client";
 
 function displayInitials(value: string) {
   return value
@@ -28,6 +30,33 @@ export function Header() {
   const router = useRouter();
   const { user, profile, isLoading } = useUser();
   const [query, setQuery] = useState("");
+  const [claimableCount, setClaimableCount] = useState(0);
+
+  useEffect(() => {
+    if (!user) {
+      setClaimableCount(0);
+      return;
+    }
+
+    let active = true;
+    const loadClaimableCount = () => {
+      supabase.rpc("get_my_claimable_identities").then(({ data }) => {
+        if (!active || !data || typeof data !== "object") return;
+        const payload = data as { identities?: ClaimableIdentity[] };
+        setClaimableCount(
+          Array.isArray(payload.identities) ? payload.identities.length : 0,
+        );
+      });
+    };
+
+    loadClaimableCount();
+    window.addEventListener("loopin:identity-changed", loadClaimableCount);
+
+    return () => {
+      active = false;
+      window.removeEventListener("loopin:identity-changed", loadClaimableCount);
+    };
+  }, [user]);
 
   const submitSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -66,9 +95,18 @@ export function Header() {
               <Link
                 href="/activity"
                 className="header-icon-button"
-                aria-label="Activity"
+                aria-label={
+                  claimableCount
+                    ? `Activity, ${claimableCount} ${
+                        claimableCount === 1 ? "identity" : "identities"
+                      } ready to claim`
+                    : "Activity"
+                }
               >
                 <BellIcon />
+                {claimableCount ? (
+                  <span className="activity-count">{claimableCount}</span>
+                ) : null}
               </Link>
             ) : (
               <Link href="/login" className="header-text-link">
@@ -121,6 +159,11 @@ export function Header() {
               aria-current={pathname === "/activity" ? "page" : undefined}
             >
               <BellIcon />
+              {claimableCount ? (
+                <span className="activity-count mobile-activity-count">
+                  {claimableCount}
+                </span>
+              ) : null}
               <span>Activity</span>
             </Link>
             <Link

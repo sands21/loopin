@@ -8,6 +8,36 @@ export type CommunityCategory =
 
 export type CommunityLens = "active" | "latest" | "unanswered" | "following";
 
+export type IdentityEntryMode = "public" | "anonymous";
+
+export type PublicIdentityKind = "public" | "anonymous" | "claimed";
+
+export type ViewerIdentityState =
+  | "not_joined"
+  | "public"
+  | "anonymous_locked"
+  | "anonymous_claimable"
+  | "claimed";
+
+export interface PublicAuthor {
+  kind: PublicIdentityKind;
+  name: string;
+  avatarUrl: string | null;
+  aliasNumber: number | null;
+  isAnonymous: boolean;
+  isModerator: boolean;
+  claimedAt: string | null;
+  isYou: boolean;
+}
+
+export interface ViewerConversationIdentity {
+  state: ViewerIdentityState;
+  aliasNumber: number | null;
+  contributionCount: number;
+  canClaim: boolean;
+  claimedAt: string | null;
+}
+
 export interface PublicThread {
   id: string;
   title: string;
@@ -20,12 +50,7 @@ export interface PublicThread {
   isLocked: boolean;
   replyCount: number;
   upvoteCount: number;
-  author: {
-    name: string;
-    avatarUrl: string | null;
-    isAnonymous: boolean;
-    isModerator: boolean;
-  };
+  author: PublicAuthor;
   viewer: {
     ownsThread: boolean;
     hasUpvoted: boolean;
@@ -41,12 +66,7 @@ export interface PublicConversationPost {
   createdAt: string;
   upvoteCount: number;
   isSolution: boolean;
-  author: {
-    name: string;
-    avatarUrl: string | null;
-    isAnonymous: boolean;
-    isModerator: boolean;
-  };
+  author: PublicAuthor;
   viewer: {
     ownsPost: boolean;
     hasUpvoted: boolean;
@@ -63,5 +83,14 @@ export interface PublicConversation {
     isAuthenticated: boolean;
     displayName: string | null;
     canModerate: boolean;
+    identity: ViewerConversationIdentity;
   };
+}
+
+export interface ClaimableIdentity {
+  threadId: string;
+  title: string;
+  aliasNumber: number;
+  claimUnlockedAt: string;
+  contributionCount: number;
 }

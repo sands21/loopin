@@ -20,7 +20,11 @@ import {
 
 import { CategoryMark } from "@/app/components/community/CategoryMark";
 import { COMMUNITY_CATEGORIES } from "@/lib/community-categories";
-import type { CommunityCategory } from "@/lib/community-types";
+import { createConversation } from "@/lib/community-actions";
+import type {
+  CommunityCategory,
+  IdentityEntryMode,
+} from "@/lib/community-types";
 import { supabase } from "@/lib/supabase/client";
 
 const DRAFT_KEY = "loopin:new-conversation";
@@ -29,14 +33,14 @@ type Draft = {
   title: string;
   content: string;
   category: CommunityCategory | null;
-  isAnonymous: boolean;
+  entryMode: IdentityEntryMode | null;
 };
 
 const emptyDraft: Draft = {
   title: "",
   content: "",
   category: null,
-  isAnonymous: false,
+  entryMode: null,
 };
 
 export function StartConversation({
@@ -60,7 +64,22 @@ export function StartConversation({
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(DRAFT_KEY);
-      if (saved) setDraft({ ...emptyDraft, ...JSON.parse(saved) });
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<Draft> & {
+          isAnonymous?: boolean;
+        };
+        setDraft({
+          ...emptyDraft,
+          ...parsed,
+          entryMode:
+            parsed.entryMode ??
+            (typeof parsed.isAnonymous === "boolean"
+              ? parsed.isAnonymous
+                ? "anonymous"
+                : "public"
+              : null),
+        });
+      }
     } catch {
       // A broken local draft should never block the composer.
     } finally {
@@ -117,8 +136,15 @@ export function StartConversation({
     event.preventDefault();
     setError(null);
 
-    if (!draft.title.trim() || !draft.content.trim() || !draft.category) {
-      setError("Add a title, some context, and one category before posting.");
+    if (
+      !draft.title.trim() ||
+      !draft.content.trim() ||
+      !draft.category ||
+      !draft.entryMode
+    ) {
+      setError(
+        "Add a title, some context, one category, and choose how you will appear.",
+      );
       return;
     }
 
@@ -129,23 +155,15 @@ export function StartConversation({
 
     setSubmitting(true);
     try {
-      const { data, error: insertError } = await supabase
-        .from("threads")
-        .insert({
-          title: draft.title.trim(),
-          content: draft.content.trim(),
-          user_id: userId,
-          image_url: imageUrl,
-          category: draft.category,
-          tags: [],
-          is_anonymous: draft.isAnonymous,
-        })
-        .select("id")
-        .single();
-
-      if (insertError) throw insertError;
+      const threadId = await createConversation({
+        title: draft.title,
+        content: draft.content,
+        category: draft.category,
+        imageUrl,
+        entryMode: draft.entryMode,
+      });
       window.localStorage.removeItem(DRAFT_KEY);
-      router.push(`/threads/${data.id}`);
+      router.push(`/threads/${threadId}`);
       router.refresh();
     } catch (submitError) {
       setError(
@@ -186,7 +204,7 @@ export function StartConversation({
         <h1>What do you want to talk about?</h1>
         <p>
           Give people enough context to join in. You can keep your name attached
-          or make this conversation anonymous.
+          or begin without it and claim the conversation later if it resonates.
         </p>
       </div>
 
@@ -339,13 +357,13 @@ export function StartConversation({
 
         <aside className="composer-side">
           <fieldset className="identity-choice">
-            <legend>Post this as</legend>
-            <label data-selected={!draft.isAnonymous}>
+            <legend>How will you start?</legend>
+            <label data-selected={draft.entryMode === "public"}>
               <input
                 type="radio"
                 name="identity"
-                checked={!draft.isAnonymous}
-                onChange={() => updateDraft("isAnonymous", false)}
+                checked={draft.entryMode === "public"}
+                onChange={() => updateDraft("entryMode", "public")}
               />
               <span className="identity-avatar">
                 {(displayName || "You").slice(0, 1).toUpperCase()}
@@ -354,29 +372,30 @@ export function StartConversation({
                 <strong>{displayName || "Your public identity"}</strong>
                 <small>
                   {displayName
-                    ? "Your public display name"
-                    : "Shown after you sign in"}
+                    ? "Your name and profile appear immediately"
+                    : "Your public profile appears after you sign in"}
                 </small>
               </span>
             </label>
-            <label data-selected={draft.isAnonymous}>
+            <label data-selected={draft.entryMode === "anonymous"}>
               <input
                 type="radio"
                 name="identity"
-                checked={draft.isAnonymous}
-                onChange={() => updateDraft("isAnonymous", true)}
+                checked={draft.entryMode === "anonymous"}
+                onChange={() => updateDraft("entryMode", "anonymous")}
               />
               <span className="identity-avatar identity-anonymous">?</span>
               <span>
-                <strong>Anonymous 01</strong>
-                <small>Your name stays off this thread</small>
+                <strong>Start as Anonymous 01</strong>
+                <small>An upvote can unlock the option to claim it later</small>
               </span>
             </label>
           </fieldset>
 
           <p className="privacy-note">
-            Anonymous hides your identity from the public community. Moderators
-            may still access account information when safety requires it.
+            Anonymous hides your public profile. Your contribution remains linked
+            to your account for moderation and safety. Claiming is always your
+            choice.
           </p>
 
           {error ? (
@@ -388,7 +407,14 @@ export function StartConversation({
           <button
             type="submit"
             className="button button-primary composer-submit"
-            disabled={submitting || uploading}
+            disabled={
+              submitting ||
+              uploading ||
+              !draft.title.trim() ||
+              !draft.content.trim() ||
+              !draft.category ||
+              !draft.entryMode
+            }
           >
             {submitting
               ? "Opening conversation…"
@@ -396,6 +422,14 @@ export function StartConversation({
                 ? "Open conversation"
                 : "Continue to sign in"}
           </button>
+          {!draft.title.trim() ||
+          !draft.content.trim() ||
+          !draft.category ||
+          !draft.entryMode ? (
+            <p className="publish-requirements">
+              Add a title, context, category, and identity to continue.
+            </p>
+          ) : null}
           <p className="draft-status">
             {hydrated ? "Draft saved on this device" : "Recovering your draft…"}
           </p>

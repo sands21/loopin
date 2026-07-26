@@ -15,7 +15,7 @@ export const metadata: Metadata = {
     template: "%s · Loopin",
   },
   description:
-    "A living community for open-ended conversations, questions, and shared interests.",
+    "Start a conversation without your name. If it resonates, claim it—or leave it anonymous.",
   icons: {
     icon: "/logo.svg",
     shortcut: "/logo.svg",

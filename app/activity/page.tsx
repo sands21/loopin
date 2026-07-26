@@ -3,7 +3,15 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { LoopMark } from "@/app/components/brand/LoopMark";
+import type { ClaimableIdentity } from "@/lib/community-types";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+
+type ActivityConversation = {
+  id: string;
+  title: string;
+  createdAt: string;
+  replyCount: number;
+};
 
 export const metadata: Metadata = {
   title: "Activity",
@@ -19,12 +27,16 @@ export default async function ActivityPage() {
 
   if (!user) redirect("/login?next=/activity");
 
-  const { data: threads } = await supabase
-    .from("threads")
-    .select("id,title,created_at,post_count")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false })
-    .limit(12);
+  const { data: activityPayload } = await supabase.rpc("get_my_activity");
+  const activity =
+    activityPayload && typeof activityPayload === "object"
+      ? (activityPayload as {
+          claimable?: ClaimableIdentity[];
+          conversations?: ActivityConversation[];
+        })
+      : {};
+  const claimable = activity.claimable ?? [];
+  const conversations = activity.conversations ?? [];
 
   return (
     <main className="activity-page">
@@ -34,27 +46,64 @@ export default async function ActivityPage() {
         <p>A compact view of the conversations you have opened.</p>
       </div>
 
-      {threads?.length ? (
-        <div className="activity-list">
-          {threads.map((thread) => (
-            <Link href={`/threads/${thread.id}`} key={thread.id}>
-              <div>
-                <strong>{thread.title}</strong>
-                <span>
-                  {thread.post_count ?? 0}{" "}
-                  {(thread.post_count ?? 0) === 1 ? "reply" : "replies"}
+      {claimable.length ? (
+        <section className="claimable-activity" aria-labelledby="claimable-heading">
+          <div className="claimable-activity-heading">
+            <div>
+              <p className="section-kicker">A thought resonated</p>
+              <h2 id="claimable-heading">Ready to claim</h2>
+            </div>
+            <span>{claimable.length}</span>
+          </div>
+          <div className="claimable-activity-list">
+            {claimable.map((identity) => (
+              <Link
+                href={`/threads/${identity.threadId}`}
+                key={identity.threadId}
+              >
+                <span className="claimable-identity-mark">
+                  {String(identity.aliasNumber).padStart(2, "0")}
                 </span>
-              </div>
-              <span aria-hidden="true">↗</span>
-            </Link>
-          ))}
-        </div>
+                <div>
+                  <strong>
+                    Anonymous {String(identity.aliasNumber).padStart(2, "0")} can
+                    now be claimed
+                  </strong>
+                  <span>
+                    Someone upvoted your contribution in “{identity.title}”.
+                  </span>
+                </div>
+                <span aria-hidden="true">Review →</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {conversations.length ? (
+        <section className="activity-conversations" aria-labelledby="your-conversations">
+          <h2 id="your-conversations">Your conversations</h2>
+          <div className="activity-list">
+            {conversations.map((thread) => (
+              <Link href={`/threads/${thread.id}`} key={thread.id}>
+                <div>
+                  <strong>{thread.title}</strong>
+                  <span>
+                    {thread.replyCount}{" "}
+                    {thread.replyCount === 1 ? "reply" : "replies"}
+                  </span>
+                </div>
+                <span aria-hidden="true">↗</span>
+              </Link>
+            ))}
+          </div>
+        </section>
       ) : (
         <div className="empty-board">
           <LoopMark />
           <div>
-            <h2>Nothing to report yet</h2>
-            <p>Open a conversation and its replies will have somewhere to land.</p>
+            <h2>You have not opened a conversation yet</h2>
+            <p>You can still join existing conversations—or start one of your own.</p>
           </div>
           <Link href="/start" className="button button-soft">
             Start one

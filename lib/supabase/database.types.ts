@@ -1,3 +1,11 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
 export interface Database {
   public: {
     Tables: {
@@ -114,7 +122,57 @@ export interface Database {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      claim_conversation_identity: {
+        Args: {
+          p_thread_id: string
+        }
+        Returns: Json
+      }
+      create_conversation: {
+        Args: {
+          p_title: string
+          p_content: string
+          p_category: string
+          p_image_url: string | null
+          p_entry_mode: string
+        }
+        Returns: string
+      }
+      create_reply: {
+        Args: {
+          p_thread_id: string
+          p_parent_id: string | null
+          p_content: string
+          p_image_url: string | null
+          p_entry_mode?: string | null
+        }
+        Returns: string
+      }
+      get_my_activity: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_my_claimable_identities: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_public_community: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_public_conversation: {
+        Args: {
+          p_thread_id: string
+        }
+        Returns: Json
+      }
+      toggle_contribution_upvote: {
+        Args: {
+          p_target_type: string
+          p_target_id: string
+        }
+        Returns: Json
+      }
     }
   }
-} 
+}

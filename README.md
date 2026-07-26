@@ -2,9 +2,10 @@
 
 **Have you been Loopin'?**
 
-Loopin is a public-read community forum for open-ended conversations. Anyone can browse the
-community, read threads, and search without an account; signing in is only required when someone
-wants to participate.
+Loopin is a public-read community forum for open-ended conversations. A member can enter a
+conversation publicly or start without their name; the first upvote from someone else unlocks the
+option to claim that anonymous identity later. Claiming is always explicit. Staying anonymous is
+always allowed.
 
 The project takes its name from “looping” with the final **g** removed. Its open-loop mark carries
 the same idea: a conversation is intentionally left open for another person to enter.
@@ -15,8 +16,10 @@ the same idea: a conversation is intentionally left open for another person to e
 - Read public conversation pages without signing in.
 - Start Markdown conversations with an optional image and a locally saved draft.
 - Reply one level deep, upvote contributions, and follow conversations.
-- Post each conversation or reply under a public profile or a conversation-specific anonymous
-  identity such as `Anonymous 01`.
+- Enter each conversation under a public profile or one stable anonymous identity such as
+  `Anonymous 01`.
+- Unlock the option to claim an anonymous identity when another member upvotes one of its
+  contributions.
 - Search public conversations by title, context, or category.
 - Sign in with email and password, Google, or GitHub.
 - Edit a public profile and upload an avatar.
@@ -27,9 +30,17 @@ to make a small forum look busy. When the community is quiet, the interface says
 
 ## Anonymity, honestly
 
-Anonymous posting hides a member's public profile from other readers and gives them a stable
-numbered identity within that conversation. It is **pseudonymous**, not untraceable: the underlying
-account association is retained so moderation and infrastructure-level safety work remain possible.
+Anonymous participation hides a member's public profile from other readers and gives them one
+stable numbered identity within that conversation. The identity choice is fixed for that
+conversation.
+
+The first upvote from another account permanently unlocks claiming. Claiming is optional,
+irreversible, and reveals every contribution made through that anonymous identity in the
+conversation. Removing the upvote does not remove the unlock, and an unlocked identity may remain
+anonymous forever.
+
+Anonymous participation is **pseudonymous**, not untraceable: the underlying account association is
+retained so moderation and infrastructure-level safety work remain possible.
 
 A production Supabase project must enforce this boundary with Row Level Security, restricted column
 grants, and safe public projections. Public clients should never be able to select account IDs or
@@ -89,13 +100,18 @@ The application currently expects:
 - `profiles`, `threads`, `posts`, `votes`, and `thread_follows` tables;
 - a public `uploads` Storage bucket with suitable upload policies;
 - RLS policies for public reading and authenticated mutations;
-- `get_public_community()` and `get_public_conversation(uuid)` database functions that return safe
-  public projections without exposing email addresses or contribution owner IDs;
+- the safe public projections and transactional creation, voting, and claiming functions installed
+  by `supabase/migrations/202607270001_conversation_identities.sql`;
 - profile creation and counter-maintenance triggers used by the existing application.
 
-The complete Supabase schema, policies, functions, and seed data are **not yet versioned in this
-repository**, so a fresh Supabase project cannot currently be bootstrapped from the codebase alone.
-For now, local development requires a project already configured with the expected backend.
+Before applying the migration to an existing project, run the read-only audit at
+`supabase/preflight/202607270001_conversation_identities.sql`. The migration deliberately stops
+when it finds mixed public/anonymous history, malformed votes, self-votes, negative votes,
+duplicates, or missing profiles instead of silently changing identity.
+
+The complete base Supabase schema, earlier policies, triggers, and seed data are **not yet versioned
+in this repository**, so a fresh Supabase project still cannot be bootstrapped from the codebase
+alone. The committed identity migration targets an existing compatible Loopin backend.
 
 For Google or GitHub authentication, enable the provider in Supabase and add these allowed redirect
 URLs:
@@ -115,12 +131,13 @@ Also add the matching site URLs to the provider's own OAuth application settings
 | `npm run lint` | Run ESLint |
 | `npm run build` | Create a production build |
 | `npm run start` | Serve the production build |
+| `npm run verify:public-api` | Probe the configured anonymous API for identity leaks and migration status |
 
 ## Current status
 
-The redesigned public community, conversation, composer, search, authentication, profile, voting,
-following, uploads, and light moderation flows are implemented. The project still has a few
-important limitations:
+The redesigned public community, conversation-level identity lifecycle, composer, search,
+authentication, profile, positive upvoting, following, uploads, and light moderation flows are
+implemented. The project still has a few important limitations:
 
 - there is no automated test suite;
 - updates are fetch-and-refresh rather than realtime subscriptions;
@@ -128,11 +145,14 @@ important limitations:
   inbox;
 - Search currently covers conversations, not replies or people;
 - replies support one nested level;
-- the backend is not reproducible until its Supabase schema and policies are committed.
+- the complete base backend remains unreproducible until its earlier Supabase schema and policies
+  are committed.
 
 Before deploying publicly, run `npm run lint` and `npm run build`, then smoke-test registration,
-email confirmation, both OAuth providers, posting, anonymous identities, replies, uploads,
-voting/following, profile updates, and moderator actions against the production Supabase project.
+email confirmation, both OAuth providers, public/anonymous conversation entry, first external
+upvote unlocking, vote removal preserving the unlock, claiming all contributions, replies,
+uploads, following, profile updates, and moderator actions against the production Supabase
+project.
 
 ## Deployment
 
@@ -142,8 +162,10 @@ The frontend is set up for Vercel:
 2. Add the three environment variables shown above, using the production domain for
    `NEXT_PUBLIC_SITE_URL`.
 3. Add the production callback URL to Supabase Auth and to the Google/GitHub OAuth applications.
-4. Verify the production Supabase RLS and public projections before inviting users.
-5. Deploy, then repeat the authenticated smoke tests on the production URL.
+4. Run the preflight audit and apply the committed identity migration to the production Supabase
+   project.
+5. Verify RLS and confirm the public projections expose no account IDs or private profile fields.
+6. Deploy, then repeat the authenticated smoke tests on the production URL.
 
 ## Fonts and license
 

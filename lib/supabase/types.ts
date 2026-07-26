@@ -58,13 +58,13 @@ export interface Profile {
   role: 'user' | 'moderator' | 'admin'
 }
 
-// Vote type representing upvotes/downvotes
+// Loopin uses positive upvotes only.
 export interface Vote {
   id: string
   user_id: string
   thread_id?: string | null
   post_id?: string | null
-  vote_type: -1 | 1 // -1 for downvote, 1 for upvote
+  vote_type: 1
   created_at: string
   updated_at: string
 }
@@ -96,4 +96,4 @@ export interface Tag {
   usage_count: number
 }
 
-export type Tables = Database['public']['Tables'] 
+export type Tables = Database['public']['Tables']

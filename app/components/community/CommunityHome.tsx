@@ -43,6 +43,13 @@ function initials(name: string) {
     .toUpperCase();
 }
 
+function visibleAuthorName(thread: PublicThread) {
+  if (thread.author.kind === "anonymous" && thread.author.isYou) {
+    return `You · ${thread.author.name}`;
+  }
+  return thread.author.name;
+}
+
 function CommunityArt() {
   return (
     <svg viewBox="0 0 360 280" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -119,15 +126,30 @@ function ThreadRow({
         <p className="thread-excerpt">{thread.excerpt}</p>
 
         <div className="thread-byline">
-          <span className="thread-avatar" aria-hidden="true">
+          <span
+            className={`thread-avatar ${
+              thread.author.kind === "anonymous" ? "anonymous" : ""
+            }`}
+            aria-hidden="true"
+          >
             {thread.author.avatarUrl ? (
               <Image src={thread.author.avatarUrl} alt="" width={24} height={24} />
+            ) : thread.author.kind === "anonymous" ? (
+              String(thread.author.aliasNumber ?? 0).padStart(2, "0")
             ) : (
               initials(thread.author.name)
             )}
           </span>
-          <span className="thread-author">{thread.author.name}</span>
+          <span className="thread-author">{visibleAuthorName(thread)}</span>
           {thread.author.isModerator ? <span className="mod-badge">MOD</span> : null}
+          {thread.author.kind === "claimed" ? (
+            <span
+              className="claimed-badge"
+              title="Originally anonymous, then claimed by its author"
+            >
+              Claimed
+            </span>
+          ) : null}
           <span aria-hidden="true">·</span>
           <time dateTime={thread.lastPostAt ?? thread.createdAt}>
             {relativeDate(thread.lastPostAt ?? thread.createdAt)}
@@ -245,7 +267,21 @@ export function CommunityHome({
     );
 
     try {
-      await voteOnThread(thread.id, 1);
+      const result = await voteOnThread(thread.id, 1);
+      setThreads((current) =>
+        current.map((item) =>
+          item.id === thread.id
+            ? {
+                ...item,
+                upvoteCount: result.upvoteCount,
+                viewer: {
+                  ...item.viewer,
+                  hasUpvoted: result.hasUpvoted,
+                },
+              }
+            : item,
+        ),
+      );
     } catch {
       setThreads((current) =>
         current.map((item) =>
@@ -283,8 +319,8 @@ export function CommunityHome({
           </div>
           <h1 id="community-title">Have you been Loopin?</h1>
           <p>
-            Read what people are thinking about, or open a conversation of your
-            own.
+            Start without your name. If your thought resonates, you can claim
+            it—or leave it anonymous.
           </p>
           <Link href="/start" className="button button-primary">
             Start a conversation
