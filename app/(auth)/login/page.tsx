@@ -2,9 +2,10 @@
 
 import { FormEvent, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import { LoopMark } from "@/app/components/brand/LoopMark";
+import { safeNextPath } from "@/lib/safe-next-path";
 import { supabase } from "@/lib/supabase/client";
 import { getSiteUrl } from "@/lib/utils";
 
@@ -16,10 +17,7 @@ export default function LoginPage() {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const nextDestination = () => {
-    const next = new URLSearchParams(window.location.search).get("next");
-    return next?.startsWith("/") ? next : "/";
-  };
+  const next = safeNextPath(useSearchParams().get("next"));
 
   const login = async (event: FormEvent) => {
     event.preventDefault();
@@ -43,7 +41,7 @@ export default function LoginPage() {
     }
 
     setMessage("You are in. Returning to the conversation…");
-    router.push(nextDestination());
+    router.push(next);
     router.refresh();
   };
 
@@ -51,7 +49,7 @@ export default function LoginPage() {
     setLoading(true);
     setError("");
     const callbackUrl = new URL("/auth/callback", getSiteUrl());
-    callbackUrl.searchParams.set("next", nextDestination());
+    callbackUrl.searchParams.set("next", next);
 
     const { error: oauthError } = await supabase.auth.signInWithOAuth({
       provider,
@@ -129,7 +127,7 @@ export default function LoginPage() {
         </form>
 
         <p className="auth-switch">
-          New around here? <Link href="/register">Create an account</Link>
+          New around here? <Link href={`/register?next=${encodeURIComponent(next)}`}>Create an account</Link>
         </p>
       </section>
     </main>

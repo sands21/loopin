@@ -2,8 +2,10 @@
 
 import { FormEvent, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 
 import { LoopMark } from "@/app/components/brand/LoopMark";
+import { safeNextPath } from "@/lib/safe-next-path";
 import { supabase } from "@/lib/supabase/client";
 import { getSiteUrl } from "@/lib/utils";
 
@@ -14,14 +16,11 @@ export default function RegisterPage() {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const nextDestination = () => {
-    const next = new URLSearchParams(window.location.search).get("next");
-    return next?.startsWith("/") ? next : "/";
-  };
+  const next = safeNextPath(useSearchParams().get("next"));
 
   const callbackUrl = () => {
     const url = new URL("/auth/callback", getSiteUrl());
-    url.searchParams.set("next", nextDestination());
+    url.searchParams.set("next", next);
     return url.toString();
   };
 
@@ -44,7 +43,7 @@ export default function RegisterPage() {
     }
 
     if (data.session) {
-      window.location.href = nextDestination();
+      window.location.href = next;
       return;
     }
 
@@ -132,7 +131,7 @@ export default function RegisterPage() {
         </form>
 
         <p className="auth-switch">
-          Already a member? <Link href="/login">Sign in</Link>
+          Already a member? <Link href={`/login?next=${encodeURIComponent(next)}`}>Sign in</Link>
         </p>
       </section>
     </main>
