@@ -14,10 +14,7 @@ import { useRouter } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
-  ArrowLeftIcon,
   ArrowUpIcon,
-  BellIcon,
-  ChatBubbleOvalLeftIcon,
   CheckCircleIcon,
   LockClosedIcon,
   PhotoIcon,
@@ -26,6 +23,7 @@ import { formatDistanceToNow } from "date-fns";
 
 import { LoopMark } from "@/app/components/brand/LoopMark";
 import { CategoryMark } from "@/app/components/community/CategoryMark";
+import { LoopRing } from "@/app/components/community/LoopRing";
 import {
   claimConversationIdentity,
   createReply,
@@ -35,8 +33,10 @@ import type {
   PublicAuthor,
   PublicConversation,
   PublicConversationPost,
+  PublicThread,
 } from "@/lib/community-types";
 import { getCategoryDefinition } from "@/lib/community-categories";
+import { loopArc, pointOnLoop, seatAngles } from "@/lib/loop-geometry";
 import {
   followThread,
   unfollowThread,
@@ -49,47 +49,118 @@ function relativeDate(date: string) {
   return formatDistanceToNow(new Date(date), { addSuffix: true });
 }
 
-function Avatar({
-  name,
-  src,
-  anonymous = false,
-}: {
-  name: string;
-  src: string | null;
-  anonymous?: boolean;
-}) {
+const voiceColours = 6;
+const mostSeats = 12;
+
+type Voice = { author: PublicAuthor; key: string; colour: number };
+
+// shortcut: public names are the only public identifier, so two members sharing a
+// name and picture count as one voice; key on usernames once they are unique.
+function voiceKey(author: PublicAuthor) {
+  return author.isAnonymous
+    ? `anonymous-${author.aliasNumber}`
+    : `${author.name}|${author.avatarUrl}|${Boolean(author.isYou)}`;
+}
+
+function authorName(author: PublicAuthor) {
+  return author.isYou ? `${author.name} (you)` : author.name;
+}
+
+function authorInitial(author: PublicAuthor) {
+  return author.isAnonymous
+    ? String(author.aliasNumber ?? 0).padStart(2, "0")
+    : author.name.slice(0, 1).toUpperCase();
+}
+
+function Avatar({ author }: { author: PublicAuthor }) {
   return (
-    <span className={`conversation-avatar ${anonymous ? "anonymous" : ""}`}>
-      {src ? (
-        <Image src={src} alt="" width={36} height={36} />
-      ) : anonymous ? (
-        name.match(/\d+/)?.[0] ?? "?"
+    <span
+      className={`voice-avatar ${author.isAnonymous ? "anonymous" : ""}`}
+      aria-hidden="true"
+    >
+      {author.avatarUrl ? (
+        <Image src={author.avatarUrl} alt="" width={104} height={104} />
       ) : (
-        name.slice(0, 2)
+        authorInitial(author)
       )}
     </span>
   );
 }
 
-function AuthorByline({
-  author,
-  compact = false,
+/** The conversation's loop. Each seat picks out one person's contributions. */
+function VoiceTable({
+  voices,
+  selected,
+  locked,
+  onSelect,
 }: {
-  author: PublicAuthor;
-  compact?: boolean;
+  voices: Voice[];
+  selected: string | null;
+  locked: boolean;
+  onSelect: (key: string | null) => void;
 }) {
-  const name =
-    author.kind === "anonymous" && author.isYou
-      ? `You · ${author.name}`
-      : author.name;
+  const seated = voices.slice(0, mostSeats);
+  const angles = seatAngles(seated.length, 22, 230, 58);
+  const [openX, openY] = pointOnLoop(50, 42, -47);
+  return (
+    <div className="voice-table" role="group" aria-label="People in this conversation">
+      <svg viewBox="0 0 400 400" aria-hidden="true">
+        <circle className="loop-ring-free" cx="200" cy="200" r="168" />
+        <path d={loopArc(200, 168, 2, angles[angles.length - 1] + 16)} />
+      </svg>
+      {seated.map((voice, index) => {
+        const [x, y] = pointOnLoop(50, 42, angles[index]);
+        return (
+          <button
+            key={voice.key}
+            type="button"
+            className={`voice-seat voice-${voice.colour} ${
+              voice.author.isAnonymous ? "anonymous" : ""
+            }`}
+            style={{ left: `${x}%`, top: `${y}%` }}
+            aria-pressed={selected === voice.key}
+            aria-label={`Hear only ${authorName(voice.author)}`}
+            title={authorName(voice.author)}
+            onClick={() => onSelect(selected === voice.key ? null : voice.key)}
+          >
+            {authorInitial(voice.author)}
+          </button>
+        );
+      })}
+      {locked ? null : (
+        <a
+          href="#reply"
+          className="voice-seat voice-seat-open"
+          style={{ left: `${openX}%`, top: `${openY}%` }}
+          aria-label="Take the open seat and reply"
+        />
+      )}
+      <div className="voice-table-centre">
+        <strong>
+          {voices.length} {voices.length === 1 ? "person" : "people"}
+        </strong>
+        {selected ? (
+          <button type="button" onClick={() => onSelect(null)}>
+            Show everyone
+          </button>
+        ) : voices.length > 1 ? (
+          <span>Tap a seat to hear one voice</span>
+        ) : locked ? null : (
+          <span>The next seat is open</span>
+        )}
+      </div>
+    </div>
+  );
+}
 
+function AuthorByline({ author }: { author: PublicAuthor }) {
   return (
     <>
-      <strong>{name}</strong>
+      <strong>{authorName(author)}</strong>
       {author.isModerator ? <span className="mod-badge">MOD</span> : null}
       {author.kind === "claimed" ? (
         <span
-          className={`claimed-badge ${compact ? "claimed-badge-compact" : ""}`}
+          className="claimed-badge"
           title="Originally anonymous, then claimed by its author"
         >
           Claimed
@@ -104,6 +175,7 @@ function ClaimDialog({
   aliasNumber,
   contributionCount,
   busy,
+  error,
   onClose,
   onConfirm,
 }: {
@@ -111,6 +183,7 @@ function ClaimDialog({
   aliasNumber: number | null;
   contributionCount: number;
   busy: boolean;
+  error: string | null;
   onClose: () => void;
   onConfirm: () => void;
 }) {
@@ -165,6 +238,11 @@ function ClaimDialog({
           my profile.
         </span>
       </label>
+      {error ? (
+        <p className="reply-message" role="alert">
+          {error}
+        </p>
+      ) : null}
       <div className="claim-dialog-actions">
         <button type="button" disabled={busy} onClick={onClose}>
           Keep anonymous
@@ -182,30 +260,69 @@ function ClaimDialog({
   );
 }
 
+function VoteButton({
+  own,
+  pressed,
+  count,
+  label,
+  onVote,
+}: {
+  own: boolean;
+  pressed: boolean;
+  count: number;
+  label: string;
+  onVote: () => void;
+}) {
+  if (own) {
+    return count ? (
+      <span>
+        {count} {count === 1 ? "upvote" : "upvotes"}
+      </span>
+    ) : null;
+  }
+  return (
+    <button
+      type="button"
+      className="box-vote"
+      aria-pressed={pressed}
+      aria-label={`Upvote ${label}, ${count} so far`}
+      onClick={onVote}
+    >
+      <ArrowUpIcon />
+      {count || "Upvote"}
+    </button>
+  );
+}
+
 function PostItem({
   post,
-  isAuthenticated,
-  nested,
+  target,
+  colour,
+  dimmed,
+  locked,
   onReply,
   onVote,
 }: {
   post: PublicConversationPost;
-  isAuthenticated: boolean;
-  nested?: boolean;
+  target?: PublicConversationPost;
+  colour: number;
+  dimmed: boolean;
+  locked: boolean;
   onReply: (post: PublicConversationPost) => void;
   onVote: (post: PublicConversationPost) => void;
 }) {
   return (
-    <article className={`conversation-post ${nested ? "post-nested" : ""}`}>
-      <Avatar
-        name={post.author.name}
-        src={post.author.avatarUrl}
-        anonymous={post.author.isAnonymous}
-      />
-      <div className="post-body">
-        <div className="post-byline">
-          <AuthorByline author={post.author} compact />
-          <span>·</span>
+    <article
+      id={`post-${post.id}`}
+      className={`voice-box voice-${colour} ${dimmed ? "dimmed" : ""}`}
+    >
+      <Avatar author={post.author} />
+      <div className="voice-body">
+        <p className="voice-byline">
+          <AuthorByline author={post.author} />
+          {target ? (
+            <a href={`#post-${target.id}`}>to {authorName(target.author)}</a>
+          ) : null}
           <time dateTime={post.createdAt}>{relativeDate(post.createdAt)}</time>
           {post.isSolution ? (
             <span className="solution-badge">
@@ -213,7 +330,7 @@ function PostItem({
               Helpful answer
             </span>
           ) : null}
-        </div>
+        </p>
         <div className="markdown-content">
           <ReactMarkdown remarkPlugins={[remarkGfm]}>{post.content}</ReactMarkdown>
         </div>
@@ -223,34 +340,28 @@ function PostItem({
             href={post.imageUrl}
             target="_blank"
             rel="noreferrer"
+            aria-label="Open the attached image"
           >
             <Image src={post.imageUrl} alt="" fill sizes="(max-width: 720px) 90vw, 620px" />
           </a>
         ) : null}
-        <div className="post-actions">
-          {!nested ? (
-            <button type="button" onClick={() => onReply(post)}>
-              <ChatBubbleOvalLeftIcon />
+        <div className="box-footer">
+          <VoteButton
+            own={post.viewer.ownsPost}
+            pressed={post.viewer.hasUpvoted}
+            count={post.upvoteCount}
+            label={`${post.author.name}’s reply`}
+            onVote={() => onVote(post)}
+          />
+          {locked ? null : (
+            <button
+              type="button"
+              aria-label={`Reply to ${post.author.name}`}
+              onClick={() => onReply(post)}
+            >
               Reply
             </button>
-          ) : null}
-          <button
-            type="button"
-            aria-pressed={post.viewer.hasUpvoted}
-            disabled={post.viewer.ownsPost}
-            onClick={() => {
-              if (!isAuthenticated) {
-                window.location.href = `/login?next=${encodeURIComponent(
-                  window.location.pathname,
-                )}`;
-                return;
-              }
-              onVote(post);
-            }}
-          >
-            <ArrowUpIcon />
-            {post.upvoteCount}
-          </button>
+          )}
         </div>
       </div>
     </article>
@@ -259,11 +370,14 @@ function PostItem({
 
 export function ConversationView({
   initialConversation,
+  nextDoor,
 }: {
   initialConversation: PublicConversation;
+  nextDoor: PublicThread[];
 }) {
   const router = useRouter();
-  const replyFormRef = useRef<HTMLDivElement>(null);
+  const replyFormRef = useRef<HTMLElement>(null);
+  const replyInputRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [conversation, setConversation] = useState(initialConversation);
   const [replyingTo, setReplyingTo] = useState<PublicConversationPost | null>(null);
@@ -275,6 +389,10 @@ export function ConversationView({
   const [claimPromptDismissed, setClaimPromptDismissed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [claimError, setClaimError] = useState<string | null>(null);
+  const [justClaimed, setJustClaimed] = useState(false);
+  const [pickedVoice, setPickedVoice] = useState<string | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
 
   useEffect(() => {
     setConversation(initialConversation);
@@ -291,17 +409,37 @@ export function ConversationView({
           conversation.viewer.identity.aliasNumber ?? 0,
         ).padStart(2, "0")}`
       : conversation.viewer.displayName || "Your public identity";
-  const roots = useMemo(
-    () => conversation.posts.filter((post) => !post.parentId),
-    [conversation.posts],
-  );
-  const repliesByParent = useMemo(() => {
+  const { voices, colourOf } = useMemo(() => {
+    const found = new Map<string, Voice>();
+    for (const { author } of [conversation.thread, ...conversation.posts]) {
+      const key = voiceKey(author);
+      if (!found.has(key)) {
+        found.set(key, { author, key, colour: found.size % voiceColours });
+      }
+    }
+    return {
+      voices: [...found.values()],
+      colourOf: (author: PublicAuthor) => found.get(voiceKey(author))!.colour,
+    };
+  }, [conversation.posts, conversation.thread]);
+  // A claim changes a voice's key, so ignore a pick that no longer exists.
+  const voice = voices.some(({ key }) => key === pickedVoice) ? pickedVoice : null;
+  const isDimmed = (author: PublicAuthor) =>
+    voice !== null && voiceKey(author) !== voice;
+
+  /** Every reply sits in its root's branch, however deep its real target is. */
+  const { postsById, branches } = useMemo(() => {
+    const byId = new Map(conversation.posts.map((post) => [post.id, post]));
     const grouped = new Map<string, PublicConversationPost[]>();
     for (const post of conversation.posts) {
-      if (!post.parentId) continue;
-      grouped.set(post.parentId, [...(grouped.get(post.parentId) ?? []), post]);
+      let root = post;
+      while (root.parentId && byId.has(root.parentId)) {
+        root = byId.get(root.parentId)!;
+      }
+      if (root === post) grouped.set(post.id, []);
+      else grouped.set(root.id, [...(grouped.get(root.id) ?? []), post]);
     }
-    return grouped;
+    return { postsById: byId, branches: [...grouped] };
   }, [conversation.posts]);
 
   const requireAuth = () => {
@@ -340,6 +478,7 @@ export function ConversationView({
   };
 
   const togglePostVote = async (post: PublicConversationPost) => {
+    if (!requireAuth()) return;
     const current = post.viewer.hasUpvoted;
     setConversation((state) => ({
       ...state,
@@ -394,12 +533,25 @@ export function ConversationView({
     }
   };
 
-  const chooseReply = (post: PublicConversationPost) => {
+  const chooseReply = (post: PublicConversationPost | null) => {
     if (!requireAuth()) return;
     setReplyingTo(post);
-    requestAnimationFrame(() =>
-      replyFormRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }),
-    );
+    requestAnimationFrame(() => {
+      replyFormRef.current?.scrollIntoView({ block: "center" });
+      replyInputRef.current?.focus({ preventScroll: true });
+    });
+  };
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(
+        window.location.origin + window.location.pathname,
+      );
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2000);
+    } catch {
+      setMessage("The link could not be copied. You can copy it from the address bar.");
+    }
   };
 
   const uploadReplyImage = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -466,16 +618,16 @@ export function ConversationView({
 
   const claimIdentity = async () => {
     setBusy(true);
-    setMessage(null);
+    setClaimError(null);
     try {
       await claimConversationIdentity(conversation.thread.id);
       setClaimDialogOpen(false);
       setClaimPromptDismissed(false);
-      setMessage("Your identity is now public across this conversation.");
+      setJustClaimed(true);
       window.dispatchEvent(new Event("loopin:identity-changed"));
       router.refresh();
     } catch (error) {
-      setMessage(
+      setClaimError(
         error instanceof Error
           ? error.message
           : "This identity could not be claimed.",
@@ -505,187 +657,180 @@ export function ConversationView({
     }));
   };
 
+  const { thread, viewer } = conversation;
+  const alias = `Anonymous ${String(viewer.identity.aliasNumber ?? 0).padStart(2, "0")}`;
+
   return (
-    <main className="conversation-page">
-      <Link href="/" className="back-link">
-        <ArrowLeftIcon />
-        Back to the community
-      </Link>
-
-      <article className="conversation-opening">
-        <div className="conversation-context">
-          <span className={`category-mark category-mark-small tone-${category.tone}`}>
-            <CategoryMark category={conversation.thread.category} />
-          </span>
-          <span>{conversation.thread.category}</span>
-          {conversation.thread.isPinned ? <span>· Pinned</span> : null}
-          {conversation.thread.isLocked ? <span>· Locked</span> : null}
-        </div>
-
-        <h1>{conversation.thread.title}</h1>
-        <div className="opening-content markdown-content">
-          <ReactMarkdown remarkPlugins={[remarkGfm]}>
-            {conversation.thread.content}
-          </ReactMarkdown>
-        </div>
-
-        {conversation.thread.imageUrl ? (
-          <a
-            href={conversation.thread.imageUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="opening-image"
-          >
-            <Image
-              src={conversation.thread.imageUrl}
-              alt=""
-              fill
-              priority
-              sizes="(max-width: 840px) 94vw, 820px"
-            />
-          </a>
-        ) : null}
-
-        <div className="opening-meta">
-          <Avatar
-            name={conversation.thread.author.name}
-            src={conversation.thread.author.avatarUrl}
-            anonymous={conversation.thread.author.isAnonymous}
-          />
-          <div>
-            <span>
-              <AuthorByline author={conversation.thread.author} />
-            </span>
-            <time dateTime={conversation.thread.createdAt}>
-              {relativeDate(conversation.thread.createdAt)}
-            </time>
-          </div>
-          <div className="opening-actions">
-            <button
-              type="button"
-              aria-pressed={conversation.thread.viewer.hasUpvoted}
-              disabled={conversation.thread.viewer.ownsThread}
-              onClick={toggleThreadVote}
-            >
-              <ArrowUpIcon />
-              {conversation.thread.upvoteCount}
-            </button>
-            <button
-              type="button"
-              aria-pressed={conversation.thread.viewer.isFollowing}
-              onClick={toggleFollow}
-            >
-              <BellIcon />
-              {conversation.thread.viewer.isFollowing ? "Following" : "Follow"}
-            </button>
-          </div>
-        </div>
-
-        {conversation.viewer.canModerate ? (
-          <div className="moderation-strip">
-            <span>Moderator tools</span>
-            <button type="button" disabled={busy} onClick={() => moderate("is_pinned")}>
-              {conversation.thread.isPinned ? "Unpin" : "Pin"}
-            </button>
-            <button type="button" disabled={busy} onClick={() => moderate("is_locked")}>
-              {conversation.thread.isLocked ? "Unlock" : "Lock"}
-            </button>
-          </div>
-        ) : null}
-      </article>
-
-      {conversation.viewer.identity.state === "anonymous_claimable" &&
-      !claimPromptDismissed ? (
-        <section className="claim-ready" aria-labelledby="claim-ready-title">
-          <div className="claim-ready-mark">
-            <LoopMark />
-          </div>
-          <div>
-            <p className="section-kicker">Your identity in this conversation</p>
-            <h2 id="claim-ready-title">
-              Someone found your contribution worth backing.
-            </h2>
-            <p>
-              Anonymous{" "}
-              {String(
-                conversation.viewer.identity.aliasNumber ?? 0,
-              ).padStart(2, "0")}{" "}
-              can now be claimed—or it can stay anonymous for as long as you
-              like.
-            </p>
-          </div>
-          <div className="claim-ready-actions">
-            <button
-              type="button"
-              className="button button-primary"
-              onClick={() => setClaimDialogOpen(true)}
-            >
-              Review claim
-            </button>
-            <button
-              type="button"
-              onClick={() => setClaimPromptDismissed(true)}
-            >
-              Stay anonymous
-            </button>
-          </div>
-        </section>
-      ) : conversation.viewer.identity.state === "anonymous_locked" ? (
-        <div className="identity-status-note">
-          <LoopMark accent={false} />
-          <p>
-            You’re Anonymous{" "}
-            {String(
-              conversation.viewer.identity.aliasNumber ?? 0,
-            ).padStart(2, "0")}{" "}
-            here. An upvote on one of your contributions will let you claim this
-            identity.
+    <div className="boxes-page conversation-boxes">
+      <header className={`conversation-head tone-${category.tone}`}>
+        <Link href="/" className="conversation-back">
+          Back to the community
+        </Link>
+        <VoiceTable
+          voices={voices}
+          selected={voice}
+          locked={thread.isLocked}
+          onSelect={setPickedVoice}
+        />
+        <div>
+          <p className="box-category">
+            <CategoryMark category={thread.category} />
+            {thread.category}
+            {thread.isPinned ? <span>Pinned</span> : null}
+            {thread.isLocked ? <span>Locked</span> : null}
           </p>
+          <h1>{thread.title}</h1>
         </div>
-      ) : null}
+        <div className="conversation-head-actions">
+          <button
+            type="button"
+            aria-pressed={thread.viewer.isFollowing}
+            onClick={toggleFollow}
+          >
+            {thread.viewer.isFollowing ? "Following" : "Follow"}
+          </button>
+          <button type="button" onClick={copyLink}>
+            <span aria-live="polite">{linkCopied ? "Link copied" : "Copy link"}</span>
+          </button>
+        </div>
+      </header>
 
-      <section className="conversation-replies" aria-labelledby="reply-heading">
-        <div className="replies-heading">
-          <h2 id="reply-heading">
+      <div className="conversation-columns">
+        <div className="conversation-stack">
+          <article
+            className={`voice-box voice-opening voice-${colourOf(thread.author)} ${
+              isDimmed(thread.author) ? "dimmed" : ""
+            }`}
+          >
+            <Avatar author={thread.author} />
+            <div className="voice-body">
+              <p className="voice-byline">
+                <AuthorByline author={thread.author} />
+                <time dateTime={thread.createdAt}>{relativeDate(thread.createdAt)}</time>
+              </p>
+              <div className="markdown-content">
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>{thread.content}</ReactMarkdown>
+              </div>
+              {thread.imageUrl ? (
+                <a
+                  href={thread.imageUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="post-image"
+                  aria-label="Open the attached image"
+                >
+                  <Image
+                    src={thread.imageUrl}
+                    alt=""
+                    fill
+                    priority
+                    sizes="(max-width: 840px) 94vw, 680px"
+                  />
+                </a>
+              ) : null}
+              <div className="box-footer">
+                <VoteButton
+                  own={thread.viewer.ownsThread}
+                  pressed={thread.viewer.hasUpvoted}
+                  count={thread.upvoteCount}
+                  label="this conversation"
+                  onVote={toggleThreadVote}
+                />
+                {thread.isLocked ? null : (
+                  <button type="button" onClick={() => chooseReply(null)}>
+                    Reply
+                  </button>
+                )}
+              </div>
+            </div>
+          </article>
+
+          {viewer.canModerate ? (
+            <div className="moderation-strip">
+              <span>Moderator tools</span>
+              <button type="button" disabled={busy} onClick={() => moderate("is_pinned")}>
+                {thread.isPinned ? "Unpin" : "Pin"}
+              </button>
+              <button type="button" disabled={busy} onClick={() => moderate("is_locked")}>
+                {thread.isLocked ? "Unlock" : "Lock"}
+              </button>
+            </div>
+          ) : null}
+
+          {justClaimed && viewer.identity.state === "claimed" ? (
+            <section className="claim-box" role="status">
+              <h2>You are {viewer.displayName} here now</h2>
+              <p>
+                Everything you wrote in this conversation carries your name. Your
+                other conversations have not changed.
+              </p>
+            </section>
+          ) : viewer.identity.state === "anonymous_claimable" &&
+            !claimPromptDismissed ? (
+            <section className="claim-box" aria-labelledby="claim-ready-title">
+              <h2 id="claim-ready-title">Someone backed what you wrote</h2>
+              <p>
+                You are {alias} here. Put your name to it, or leave it as it is.
+              </p>
+              <div>
+                <button
+                  type="button"
+                  className="button button-primary"
+                  onClick={() => {
+                    setClaimError(null);
+                    setClaimDialogOpen(true);
+                  }}
+                >
+                  Review claim
+                </button>
+                <button type="button" onClick={() => setClaimPromptDismissed(true)}>
+                  Stay anonymous
+                </button>
+              </div>
+            </section>
+          ) : viewer.identity.state === "anonymous_locked" ? (
+            <p className="identity-note">
+              You are {alias} here. When someone upvotes something you wrote, you can
+              put your name to it.
+            </p>
+          ) : null}
+
+          <h2 className="sr-only">
             {conversation.posts.length}{" "}
             {conversation.posts.length === 1 ? "reply" : "replies"}
           </h2>
-          <p>One level of replies keeps the conversation readable.</p>
-        </div>
-
-        {roots.length ? (
-          <div className="post-list">
-            {roots.map((post) => (
-              <div key={post.id}>
-                <PostItem
-                  post={post}
-                  isAuthenticated={conversation.viewer.isAuthenticated}
-                  onReply={chooseReply}
-                  onVote={togglePostVote}
-                />
-                {(repliesByParent.get(post.id) ?? []).map((child) => (
-                  <PostItem
-                    key={child.id}
-                    post={child}
-                    nested
-                    isAuthenticated={conversation.viewer.isAuthenticated}
-                    onReply={chooseReply}
-                    onVote={togglePostVote}
-                  />
-                ))}
+          {branches.map(([rootId, replies]) => {
+            const root = postsById.get(rootId)!;
+            const item = (post: PublicConversationPost) => (
+              <PostItem
+                key={post.id}
+                post={post}
+                target={post.parentId ? postsById.get(post.parentId) : undefined}
+                colour={colourOf(post.author)}
+                dimmed={isDimmed(post.author)}
+                locked={thread.isLocked}
+                onReply={chooseReply}
+                onVote={togglePostVote}
+              />
+            );
+            return (
+              <div key={rootId} className="conversation-stack">
+                {item(root)}
+                {replies.length ? (
+                  <div className={`voice-branch voice-${colourOf(root.author)}`}>
+                    {replies.map((post) => (
+                      <div key={post.id}>{item(post)}</div>
+                    ))}
+                  </div>
+                ) : null}
               </div>
-            ))}
-          </div>
-        ) : (
-          <div className="conversation-zero">
-            <ChatBubbleOvalLeftIcon />
-            <div>
-              <h3>No replies yet</h3>
-              <p>The opening thought is here. The next voice could be yours.</p>
-            </div>
-          </div>
-        )}
-      </section>
+            );
+          })}
+          {conversation.posts.length || thread.isLocked ? null : (
+            <p className="identity-note">
+              No replies yet. The next voice could be yours.
+            </p>
+          )}
 
       {conversation.thread.isLocked ? (
         <div className="reply-closed">
@@ -696,12 +841,17 @@ export function ConversationView({
           </div>
         </div>
       ) : conversation.viewer.isAuthenticated ? (
-        <section ref={replyFormRef} className="reply-composer" aria-labelledby="write-reply">
+        <section
+          ref={replyFormRef}
+          id="reply"
+          className="reply-composer"
+          aria-labelledby="write-reply"
+        >
           <div className="reply-composer-heading">
             <div>
               <h2 id="write-reply">
                 {replyingTo
-                  ? `Reply to ${replyingTo.author.name}`
+                  ? `Reply to ${authorName(replyingTo.author)}`
                   : "Add to the conversation"}
               </h2>
               {conversation.viewer.identity.state !== "not_joined" ? (
@@ -768,10 +918,12 @@ export function ConversationView({
               </fieldset>
             ) : null}
             <textarea
+              ref={replyInputRef}
+              aria-labelledby="write-reply"
               value={reply}
               onChange={(event) => setReply(event.target.value)}
-              placeholder="Write a thoughtful reply…"
-              rows={6}
+              placeholder="Add what you would say out loud"
+              rows={5}
               maxLength={10000}
             />
             {replyImage ? (
@@ -813,11 +965,10 @@ export function ConversationView({
                 {busy ? "Posting…" : "Post reply"}
               </button>
             </div>
-            {message ? <p className="reply-message" role="status">{message}</p> : null}
           </form>
         </section>
       ) : (
-        <div className="join-conversation">
+        <div id="reply" className="join-conversation">
           <div>
             <h2>Want to add something?</h2>
             <p>Reading is public. Sign in only when you want to participate.</p>
@@ -830,15 +981,44 @@ export function ConversationView({
           </Link>
         </div>
       )}
+          {message ? (
+            <p className="reply-message" role="status">
+              {message}
+            </p>
+          ) : null}
+        </div>
+
+        {nextDoor.length ? (
+          <aside className="next-door" aria-labelledby="next-door-title">
+            <h2 id="next-door-title">Next door</h2>
+            {nextDoor.map((other) => (
+              <Link
+                key={other.id}
+                href={`/threads/${other.id}`}
+                className={`tone-${getCategoryDefinition(other.category).tone}`}
+              >
+                <LoopRing
+                  people={other.participants}
+                  total={other.participantCount}
+                  category={other.category}
+                  locked={other.isLocked}
+                />
+                <span>{other.title}</span>
+              </Link>
+            ))}
+          </aside>
+        ) : null}
+      </div>
 
       <ClaimDialog
         open={claimDialogOpen}
         aliasNumber={conversation.viewer.identity.aliasNumber}
         contributionCount={conversation.viewer.identity.contributionCount}
         busy={busy}
+        error={claimError}
         onClose={() => setClaimDialogOpen(false)}
         onConfirm={claimIdentity}
       />
-    </main>
+    </div>
   );
 }

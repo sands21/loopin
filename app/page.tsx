@@ -16,7 +16,7 @@ export default async function Home({
 }: {
   searchParams: Promise<{ view?: string }>;
 }) {
-  const [{ threads, isAuthenticated }, params] = await Promise.all([
+  const [{ threads, isAuthenticated, failed }, params] = await Promise.all([
     getCommunityHomeData(),
     searchParams,
   ]);
@@ -28,6 +28,7 @@ export default async function Home({
     <CommunityHome
       initialThreads={threads}
       isAuthenticated={isAuthenticated}
+      failed={failed}
       initialLens={initialLens}
     />
   );

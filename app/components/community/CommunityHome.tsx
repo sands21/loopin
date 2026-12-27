@@ -1,26 +1,23 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  ArrowUpIcon,
-  ChatBubbleOvalLeftIcon,
-  ChevronRightIcon,
-  LockClosedIcon,
-  PlusIcon,
-} from "@heroicons/react/24/outline";
+import { ArrowUpIcon } from "@heroicons/react/24/outline";
 import { formatDistanceToNow } from "date-fns";
 
 import { CategoryMark } from "@/app/components/community/CategoryMark";
-import { LoopMark } from "@/app/components/brand/LoopMark";
+import { ConnectionLost } from "@/app/components/community/ConnectionLost";
+import { LoopRing } from "@/app/components/community/LoopRing";
 import { COMMUNITY_CATEGORIES, getCategoryDefinition } from "@/lib/community-categories";
 import type {
   CommunityCategory,
   CommunityLens,
+  PublicPerson,
   PublicThread,
 } from "@/lib/community-types";
+import { loopArc, pointOnLoop, seatAngles } from "@/lib/loop-geometry";
 import { voteOnThread } from "@/lib/utils";
 
 const lenses: Array<{ id: CommunityLens; label: string }> = [
@@ -30,187 +27,321 @@ const lenses: Array<{ id: CommunityLens; label: string }> = [
   { id: "following", label: "Following" },
 ];
 
+/** Column spans out of 12, by how many boxes there are. The last is always Start. */
+const boxSpans: Record<number, number[]> = {
+  1: [12],
+  2: [7, 5],
+  3: [4, 3, 5],
+  4: [5, 7, 7, 5],
+  5: [7, 5, 4, 3, 5],
+  6: [5, 4, 3, 4, 3, 5],
+};
+const boxCorners = ["tl", "br", "tr", "bl", "tr"];
+const mostBoxes = 5;
+
 function relativeDate(value: string) {
   return formatDistanceToNow(new Date(value), { addSuffix: true });
 }
 
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
+function counted(count: number, one: string, many: string) {
+  return `${count} ${count === 1 ? one : many}`;
 }
 
-function visibleAuthorName(thread: PublicThread) {
-  if (thread.author.kind === "anonymous" && thread.author.isYou) {
-    return `You · ${thread.author.name}`;
-  }
-  return thread.author.name;
-}
-
-function CommunityArt() {
+function PersonName({ person }: { person: PublicPerson }) {
   return (
-    <svg viewBox="0 0 360 280" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <circle
-        cx="205"
-        cy="136"
-        r="89"
+    <>
+      <strong>
+        {person.name}
+        {person.isYou ? " (you)" : ""}
+      </strong>
+      {person.isModerator ? <span className="mod-badge">MOD</span> : null}
+      {person.kind === "claimed" ? (
+        <span
+          className="claimed-badge"
+          title="Originally anonymous, then claimed by its author"
+        >
+          Claimed
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+function LatestLine({ thread }: { thread: PublicThread }) {
+  const reply = thread.latestReply;
+  return (
+    <p className="box-byline">
+      <PersonName person={reply?.person ?? thread.author} />{" "}
+      {reply ? "replied" : "opened it"}{" "}
+      <time dateTime={reply?.createdAt ?? thread.createdAt}>
+        {relativeDate(reply?.createdAt ?? thread.createdAt)}
+      </time>
+    </p>
+  );
+}
+
+function Upvote({
+  thread,
+  onVote,
+}: {
+  thread: PublicThread;
+  onVote: (thread: PublicThread) => void;
+}) {
+  if (thread.viewer.ownsThread) {
+    return thread.upvoteCount ? (
+      <span>{counted(thread.upvoteCount, "upvote", "upvotes")}</span>
+    ) : null;
+  }
+  return (
+    <button
+      type="button"
+      className="box-vote"
+      aria-pressed={thread.viewer.hasUpvoted}
+      aria-label={`Upvote “${thread.title}”, ${thread.upvoteCount} so far`}
+      onClick={() => onVote(thread)}
+    >
+      <ArrowUpIcon />
+      {thread.upvoteCount || "Upvote"}
+    </button>
+  );
+}
+
+function BoxFooter({
+  thread,
+  onVote,
+}: {
+  thread: PublicThread;
+  onVote: (thread: PublicThread) => void;
+}) {
+  return (
+    <div className="box-footer">
+      <span>{thread.category}</span>
+      {thread.isPinned ? <span>Pinned</span> : null}
+      {thread.isLocked ? <span>Locked</span> : null}
+      <span>
+        {thread.replyCount
+          ? counted(thread.replyCount, "reply", "replies")
+          : "No replies yet"}
+      </span>
+      <Upvote thread={thread} onVote={onVote} />
+    </div>
+  );
+}
+
+const fallShapes = {
+  wide: {
+    viewBox: "0 0 1280 800",
+    cx: 1058,
+    cy: 578,
+    r: 150,
+    width: 56,
+    path: "M992 130C992 10 1174 10 1174 130C1174 222 1086 206 1086 288C1086 384 1208 352 1208 470V578",
+    end: -102,
+    dot: -55,
+    dotR: 24,
+    seatR: 21,
+    font: 18,
+    mark: 100,
+  },
+  narrow: {
+    viewBox: "0 0 390 560",
+    cx: 260,
+    cy: 390,
+    r: 88,
+    width: 34,
+    path: "M268 130C268 66 354 66 354 130C354 178 306 172 306 214C306 262 348 246 348 306V390",
+    end: -104,
+    dot: -54,
+    dotR: 14,
+    seatR: 13,
+    font: 12,
+    mark: 60,
+  },
+};
+
+/** The question mark after “Loopin” falls into the first box and becomes its loop. */
+function FallingQuestion({
+  shape,
+  people,
+  category,
+  locked,
+}: {
+  shape: keyof typeof fallShapes;
+  people: PublicPerson[];
+  category: CommunityCategory | null;
+  locked: boolean;
+}) {
+  const s = fallShapes[shape];
+  const at = (degrees: number) => {
+    const [x, y] = pointOnLoop(0, s.r, degrees);
+    return [s.cx + x, s.cy + y];
+  };
+  const [endX, endY] = at(s.end);
+  const [dotX, dotY] = at(s.dot);
+
+  return (
+    <svg
+      className={`home-fall home-fall-${shape}`}
+      viewBox={s.viewBox}
+      aria-hidden="true"
+    >
+      <path
+        d={`${s.path}A${s.r} ${s.r} 0 1 1 ${endX} ${endY}`}
         fill="none"
         stroke="var(--loop-blue)"
-        strokeWidth="45"
-        strokeLinecap="round"
-        strokeDasharray="410 150"
-        transform="rotate(-37 205 136)"
-      />
-      <circle cx="293" cy="51" r="23" fill="var(--coral-accent)" />
-      <path
-        d="M247 213c28 21 60 20 88 0"
-        fill="none"
-        stroke="var(--canvas)"
-        strokeWidth="19"
+        strokeWidth={s.width}
         strokeLinecap="round"
       />
+      {seatAngles(people.length, 26, 224, 56).map((angle, index) => {
+        const person = people[index];
+        const anonymous = person.kind === "anonymous";
+        const [x, y] = at(angle);
+        return (
+          <g key={index} className={anonymous ? "fall-hollow" : "fall-filled"}>
+            <circle cx={x} cy={y} r={s.seatR} />
+            <text x={x} y={y + s.font * 0.35} textAnchor="middle" fontSize={s.font}>
+              {anonymous
+                ? String(person.aliasNumber ?? 0).padStart(2, "0")
+                : person.name.slice(0, 1).toUpperCase()}
+            </text>
+          </g>
+        );
+      })}
+      {locked ? null : (
+        <circle className="open-seat" cx={dotX} cy={dotY} r={s.dotR} />
+      )}
+      {category ? (
+        <CategoryMark
+          category={category}
+          className="loop-ring-mark"
+          x={s.cx - s.mark / 2}
+          y={s.cy - s.mark / 2}
+          width={s.mark}
+          height={s.mark}
+        />
+      ) : null}
     </svg>
   );
 }
 
-function ThreadRow({
+function LeadBox({
   thread,
-  isAuthenticated,
   onVote,
 }: {
   thread: PublicThread;
-  isAuthenticated: boolean;
   onVote: (thread: PublicThread) => void;
 }) {
-  const category = getCategoryDefinition(thread.category);
-  const canVote = !thread.viewer.ownsThread;
-
+  const href = `/threads/${thread.id}`;
+  // A reply of a few words ("ik") says nothing out of context, so the opening post shows instead.
+  const reply = thread.latestReply;
+  const quote = reply && reply.excerpt.split(" ").length > 3 ? reply : null;
   return (
-    <article
-      className={`community-thread-row tone-${category.tone}`}
-      aria-labelledby={`thread-${thread.id}`}
-    >
-      <div className="thread-copy">
-        <div className="thread-context">
-          <span className={`category-mark category-mark-small tone-${category.tone}`}>
-            <CategoryMark category={thread.category} />
-          </span>
-          <span>{thread.category}</span>
-          {thread.isPinned ? (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="thread-status">Pinned</span>
-            </>
-          ) : null}
-          {thread.isLocked ? (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="thread-status">
-                <LockClosedIcon />
-                Locked
-              </span>
-            </>
-          ) : null}
-        </div>
-
-        <Link
-          id={`thread-${thread.id}`}
-          href={`/threads/${thread.id}`}
-          className="thread-title"
-        >
-          {thread.title}
-        </Link>
-        <p className="thread-excerpt">{thread.excerpt}</p>
-
-        <div className="thread-byline">
-          <span
-            className={`thread-avatar ${
-              thread.author.kind === "anonymous" ? "anonymous" : ""
-            }`}
-            aria-hidden="true"
-          >
-            {thread.author.avatarUrl ? (
-              <Image src={thread.author.avatarUrl} alt="" width={24} height={24} />
-            ) : thread.author.kind === "anonymous" ? (
-              String(thread.author.aliasNumber ?? 0).padStart(2, "0")
-            ) : (
-              initials(thread.author.name)
-            )}
-          </span>
-          <span className="thread-author">{visibleAuthorName(thread)}</span>
-          {thread.author.isModerator ? <span className="mod-badge">MOD</span> : null}
-          {thread.author.kind === "claimed" ? (
-            <span
-              className="claimed-badge"
-              title="Originally anonymous, then claimed by its author"
-            >
-              Claimed
-            </span>
-          ) : null}
-          <span aria-hidden="true">·</span>
-          <time dateTime={thread.lastPostAt ?? thread.createdAt}>
-            {relativeDate(thread.lastPostAt ?? thread.createdAt)}
-          </time>
-        </div>
+    <article className="lead-box">
+      <div>
+        <p className="box-category">
+          <CategoryMark category={thread.category} />
+          {thread.category}
+          {thread.isPinned ? <span>Pinned</span> : null}
+          {thread.isLocked ? <span>Locked</span> : null}
+        </p>
+        <h2>
+          <Link href={href}>{thread.title}</Link>
+        </h2>
       </div>
-
-      {thread.imageUrl ? (
+      {quote ? (
+        <p className="lead-quote">
+          <PersonName person={quote.person} />,{" "}
+          <time dateTime={quote.createdAt}>{relativeDate(quote.createdAt)}</time>:{" "}
+          {quote.excerpt}
+        </p>
+      ) : (
+        <p className="lead-quote">{thread.excerpt}</p>
+      )}
+      <div className="box-footer">
         <Link
-          href={`/threads/${thread.id}`}
-          className="thread-image"
-          aria-label={`Open ${thread.title}`}
+          href={thread.isLocked ? href : `${href}#reply`}
+          className="button button-primary"
         >
-          <Image src={thread.imageUrl} alt="" fill sizes="112px" />
+          {thread.isLocked ? "Read the conversation" : "Take the open seat"}
         </Link>
-      ) : null}
-
-      <div className="thread-stats" aria-label="Conversation activity">
-        <span className="thread-stat">
-          <ChatBubbleOvalLeftIcon />
-          <span>{thread.replyCount}</span>
-          <span className="sr-only">
-            {thread.replyCount === 1 ? "reply" : "replies"}
-          </span>
-        </span>
-        <button
-          type="button"
-          className="thread-stat thread-vote"
-          aria-pressed={thread.viewer.hasUpvoted}
-          disabled={!canVote}
-          title={
-            canVote
-              ? thread.viewer.hasUpvoted
-                ? "Remove upvote"
-                : "Upvote this conversation"
-              : "You cannot upvote your own conversation"
-          }
-          onClick={() => {
-            if (!isAuthenticated) {
-              window.location.href = `/login?next=${encodeURIComponent("/")}`;
-              return;
-            }
-            onVote(thread);
-          }}
-        >
-          <ArrowUpIcon />
-          <span>{thread.upvoteCount}</span>
-          <span className="sr-only">upvotes</span>
-        </button>
+        <span>{counted(thread.participantCount, "person", "people")}</span>
+        <span>{counted(thread.replyCount, "reply", "replies")}</span>
+        <Upvote thread={thread} onVote={onVote} />
       </div>
     </article>
+  );
+}
+
+function ThreadBox({
+  thread,
+  corner,
+  span,
+  onVote,
+}: {
+  thread: PublicThread;
+  corner: string;
+  span: number;
+  onVote: (thread: PublicThread) => void;
+}) {
+  const { tone } = getCategoryDefinition(thread.category);
+  return (
+    <article className={`thread-box tone-${tone} corner-${corner} span-${span}`}>
+      <LoopRing
+        people={thread.participants}
+        total={thread.participantCount}
+        category={thread.category}
+        locked={thread.isLocked}
+      />
+      {thread.imageUrl ? (
+        <Image
+          className="box-image"
+          src={thread.imageUrl}
+          alt=""
+          width={72}
+          height={72}
+        />
+      ) : null}
+      <h2>
+        <Link href={`/threads/${thread.id}`}>{thread.title}</Link>
+      </h2>
+      <LatestLine thread={thread} />
+      <BoxFooter thread={thread} onVote={onVote} />
+    </article>
+  );
+}
+
+function StartBox({ span }: { span: number }) {
+  const [dotX, dotY] = pointOnLoop(60, 47, -50);
+  return (
+    <Link href="/start" className={`thread-box start-box corner-br span-${span}`}>
+      <svg className="loop-ring" viewBox="0 0 120 120" aria-hidden="true">
+        <path
+          d={loopArc(60, 47, -6, 262)}
+          fill="none"
+          stroke="#fff"
+          strokeWidth="26"
+          strokeLinecap="round"
+        />
+        <circle className="open-seat" cx={dotX} cy={dotY} r="11" />
+      </svg>
+      <span className="start-box-title">The next loop is yours</span>
+      <span className="start-box-copy">
+        Start without your name. If your thought resonates, you can claim it, or
+        leave it anonymous.
+      </span>
+    </Link>
   );
 }
 
 export function CommunityHome({
   initialThreads,
   isAuthenticated,
+  failed,
   initialLens = "active",
 }: {
   initialThreads: PublicThread[];
   isAuthenticated: boolean;
+  failed: boolean;
   initialLens?: CommunityLens;
 }) {
   const router = useRouter();
@@ -218,6 +349,8 @@ export function CommunityHome({
   const [lens, setLens] = useState<CommunityLens>(initialLens);
   const [category, setCategory] = useState<CommunityCategory | null>(null);
   const [, startTransition] = useTransition();
+
+  useEffect(() => setThreads(initialThreads), [initialThreads]);
 
   const visibleThreads = useMemo(() => {
     let result = category
@@ -253,202 +386,168 @@ export function CommunityHome({
   };
 
   const handleVote = async (thread: PublicThread) => {
+    if (!isAuthenticated) {
+      window.location.href = `/login?next=${encodeURIComponent("/")}`;
+      return;
+    }
     const wasUpvoted = thread.viewer.hasUpvoted;
-    setThreads((current) =>
-      current.map((item) =>
-        item.id === thread.id
-          ? {
-              ...item,
-              upvoteCount: Math.max(0, item.upvoteCount + (wasUpvoted ? -1 : 1)),
-              viewer: { ...item.viewer, hasUpvoted: !wasUpvoted },
-            }
-          : item,
-      ),
-    );
+    const apply = (hasUpvoted: boolean, upvoteCount: number) =>
+      setThreads((current) =>
+        current.map((item) =>
+          item.id === thread.id
+            ? { ...item, upvoteCount, viewer: { ...item.viewer, hasUpvoted } }
+            : item,
+        ),
+      );
 
+    apply(!wasUpvoted, Math.max(0, thread.upvoteCount + (wasUpvoted ? -1 : 1)));
     try {
       const result = await voteOnThread(thread.id, 1);
-      setThreads((current) =>
-        current.map((item) =>
-          item.id === thread.id
-            ? {
-                ...item,
-                upvoteCount: result.upvoteCount,
-                viewer: {
-                  ...item.viewer,
-                  hasUpvoted: result.hasUpvoted,
-                },
-              }
-            : item,
-        ),
-      );
+      apply(result.hasUpvoted, result.upvoteCount);
     } catch {
-      setThreads((current) =>
-        current.map((item) =>
-          item.id === thread.id
-            ? {
-                ...item,
-                upvoteCount: Math.max(
-                  0,
-                  item.upvoteCount + (wasUpvoted ? 1 : -1),
-                ),
-                viewer: { ...item.viewer, hasUpvoted: wasUpvoted },
-              }
-            : item,
-        ),
-      );
+      apply(wasUpvoted, thread.upvoteCount);
     }
   };
 
-  const boardTitle =
-    lens === "following"
-      ? "Conversations you follow"
-      : lens === "unanswered"
-        ? "Waiting for a reply"
-        : lens === "latest"
-          ? "Freshly opened"
-          : "Around the community";
+  if (failed) return <ConnectionLost onRetry={() => router.refresh()} />;
+
+  const [lead, ...others] = visibleThreads;
+  const boxes = others.slice(0, mostBoxes);
+  const rows = others.slice(mostBoxes);
+  const spans = boxSpans[boxes.length + 1];
+  const leadCategory = lead?.category ?? category;
+  const tone = leadCategory ? getCategoryDefinition(leadCategory).tone : "else";
+  const needsSignIn = lens === "following" && !isAuthenticated;
 
   return (
-    <div className="community-page">
-      <section className="community-masthead" aria-labelledby="community-title">
-        <div className="masthead-copy">
-          <div className="masthead-eyebrow">
-            <LoopMark accent={false} />
-            The community
-          </div>
-          <h1 id="community-title">Have you been Loopin?</h1>
-          <p>
-            Start without your name. If your thought resonates, you can claim
-            it—or leave it anonymous.
-          </p>
-          <Link href="/start" className="button button-primary">
-            Start a conversation
-            <ChevronRightIcon />
-          </Link>
-        </div>
-        <div className="masthead-art">
-          <CommunityArt />
-        </div>
-      </section>
+    <div className="boxes-page">
+      <div className={`home-stage tone-${tone}`}>
+        <h1>
+          Have you <br />
+          been <br className="narrow-break" />
+          Loopin<span className="sr-only">?</span>
+        </h1>
+        {(["wide", "narrow"] as const).map((shape) => (
+          <FallingQuestion
+            key={shape}
+            shape={shape}
+            people={lead?.participants ?? []}
+            category={leadCategory}
+            locked={lead?.isLocked ?? false}
+          />
+        ))}
 
-      <section className="community-section" aria-labelledby="conversation-view">
-        <h2 className="section-kicker" id="conversation-view">
-          View conversations
-        </h2>
-        <div className="lens-bar">
-          <div className="feed-lenses" role="tablist" aria-label="Conversation view">
-            {lenses.map((item) => (
-              <button
-                key={item.id}
-                className="feed-lens"
-                type="button"
-                role="tab"
-                aria-selected={lens === item.id}
-                onClick={() => updateLens(item.id)}
-              >
-                {lens === item.id ? <LoopMark accent={false} /> : null}
-                {item.label}
-              </button>
-            ))}
-          </div>
-          <p className="feed-summary" aria-live="polite">
-            {visibleThreads.length}{" "}
-            {visibleThreads.length === 1 ? "conversation" : "conversations"}
-          </p>
-        </div>
-      </section>
-
-      <section className="community-section" aria-labelledby="category-label">
-        <h2 className="section-kicker" id="category-label">
-          Wander by category
-        </h2>
-        <div className="category-grid">
-          {COMMUNITY_CATEGORIES.map((item) => {
-            const selected = category === item.name;
-            return (
-              <button
-                key={item.name}
-                type="button"
-                className="category-tile"
-                aria-pressed={selected}
-                onClick={() => setCategory(selected ? null : item.name)}
-                title={item.description}
-              >
-                <span className={`category-mark tone-${item.tone}`}>
-                  <CategoryMark category={item.name} />
-                </span>
-                <span>{item.shortName}</span>
-              </button>
-            );
-          })}
-        </div>
-        <p className="category-description">
-          {category
-            ? getCategoryDefinition(category).description
-            : "Pick a place to narrow the board—or leave it open and see everything."}
-        </p>
-      </section>
-
-      <section className="community-board" aria-labelledby="board-title">
-        <div className="board-heading">
-          <h2 id="board-title">{boardTitle}</h2>
-          <p>
-            {category ? `${category}, ` : ""}
-            {lens === "active" ? "ordered by recent activity" : "your current view"}
-          </p>
-        </div>
-
-        {visibleThreads.length ? (
-          <div className="community-thread-list">
-            {visibleThreads.map((thread) => (
-              <ThreadRow
-                key={thread.id}
-                thread={thread}
-                isAuthenticated={isAuthenticated}
-                onVote={handleVote}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="empty-board">
-            <LoopMark />
-            <div>
-              <h3>
-                {lens === "following" && !isAuthenticated
-                  ? "Sign in to find your loops"
-                  : "It is quiet here—for now"}
-              </h3>
-              <p>
-                {lens === "following" && !isAuthenticated
-                  ? "Following is personal, so we need to know who you are first."
-                  : category
-                    ? `No ${category.toLowerCase()} conversations match this view yet.`
-                    : "There is no conversation in this view yet. You could open the first one."}
-              </p>
-            </div>
-            <Link
-              href={lens === "following" && !isAuthenticated ? "/login" : "/start"}
-              className="button button-soft"
+        <div className="home-lenses" role="group" aria-label="Conversation view">
+          {lenses.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={lens === item.id}
+              onClick={() => updateLens(item.id)}
             >
-              {lens === "following" && !isAuthenticated ? "Sign in" : "Start one"}
-              {lens === "following" && !isAuthenticated ? null : <PlusIcon />}
-            </Link>
-          </div>
-        )}
-      </section>
-
-      {visibleThreads.length ? (
-        <div className="quiet-ending">
-          <LoopMark />
-          <div>
-            <h3>You have reached the quiet end.</h3>
-            <p>That is the whole community right now. Honest and unpadded.</p>
-          </div>
-          <Link href="/start" className="button button-soft">
-            Add a conversation
-          </Link>
+              {item.label}
+            </button>
+          ))}
         </div>
+
+        <div className="home-categories" role="group" aria-label="Categories">
+          {COMMUNITY_CATEGORIES.map((item) => (
+            <button
+              key={item.name}
+              type="button"
+              className={`tone-${item.tone}`}
+              aria-pressed={category === item.name}
+              title={item.description}
+              onClick={() => setCategory(category === item.name ? null : item.name)}
+            >
+              <CategoryMark category={item.name} />
+              {item.shortName}
+            </button>
+          ))}
+        </div>
+
+        {lead ? (
+          <LeadBox thread={lead} onVote={handleVote} />
+        ) : (
+          <section className="lead-box">
+            <h2>
+              {needsSignIn ? "Sign in to find your loops" : "Every seat is open"}
+            </h2>
+            <p className="lead-quote">
+              {needsSignIn
+                ? "Following is personal, so we need to know who you are first."
+                : lens === "following"
+                  ? "You are not following anything here yet. Follow a conversation and it will wait for you in this view."
+                  : lens === "unanswered" && threads.length
+                    ? "Nothing here is waiting for a reply right now."
+                    : `Nobody has started a conversation${
+                        category ? ` in ${category}` : ""
+                      } yet. Ask the thing you have been meaning to ask, with your name or without it.`}
+            </p>
+            <div className="box-footer">
+              <Link
+                href={
+                  needsSignIn
+                    ? `/login?next=${encodeURIComponent("/?view=following")}`
+                    : "/start"
+                }
+                className="button button-primary"
+              >
+                {needsSignIn ? "Sign in" : "Start one"}
+              </Link>
+            </div>
+          </section>
+        )}
+      </div>
+      <p className="sr-only" aria-live="polite">
+        {counted(visibleThreads.length, "conversation", "conversations")}
+      </p>
+
+      <div className="box-grid">
+        {boxes.map((thread, index) => (
+          <ThreadBox
+            key={thread.id}
+            thread={thread}
+            corner={boxCorners[index]}
+            span={spans[index]}
+            onVote={handleVote}
+          />
+        ))}
+        <StartBox span={spans[boxes.length]} />
+      </div>
+
+      {rows.length ? (
+        <section className="earlier" aria-labelledby="earlier-title">
+          <h2 id="earlier-title">A little earlier</h2>
+          {rows.map((thread) => (
+            <article
+              key={thread.id}
+              className={`earlier-row tone-${getCategoryDefinition(thread.category).tone}`}
+            >
+              <LoopRing
+                people={thread.participants}
+                total={thread.participantCount}
+                category={thread.category}
+                locked={thread.isLocked}
+              />
+              <div>
+                <h3>
+                  <Link href={`/threads/${thread.id}`}>{thread.title}</Link>
+                </h3>
+                <LatestLine thread={thread} />
+              </div>
+              <BoxFooter thread={thread} onVote={handleVote} />
+            </article>
+          ))}
+        </section>
+      ) : null}
+      {lead ? (
+        <p className="quiet-end">
+          You have reached the quiet end.
+          {lens === "following" || lens === "unanswered" || category
+            ? ""
+            : " That is the whole community right now."}
+        </p>
       ) : null}
     </div>
   );

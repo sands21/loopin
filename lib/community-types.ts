@@ -30,6 +30,12 @@ export interface PublicAuthor {
   isYou: boolean;
 }
 
+/** Someone in a conversation, without anything that links them elsewhere. */
+export type PublicPerson = Pick<
+  PublicAuthor,
+  "kind" | "name" | "aliasNumber" | "isModerator" | "isYou"
+>;
+
 export interface ViewerConversationIdentity {
   state: ViewerIdentityState;
   aliasNumber: number | null;
@@ -51,6 +57,14 @@ export interface PublicThread {
   replyCount: number;
   upvoteCount: number;
   author: PublicAuthor;
+  /** In order of arrival, opener first, at most 12. */
+  participants: PublicPerson[];
+  participantCount: number;
+  latestReply: {
+    person: PublicPerson;
+    createdAt: string;
+    excerpt: string;
+  } | null;
   viewer: {
     ownsThread: boolean;
     hasUpvoted: boolean;
@@ -74,7 +88,10 @@ export interface PublicConversationPost {
 }
 
 export interface PublicConversation {
-  thread: PublicThread & {
+  thread: Omit<
+    PublicThread,
+    "participants" | "participantCount" | "latestReply"
+  > & {
     content: string;
     followCount: number;
   };

@@ -102,6 +102,9 @@ The application currently expects:
 - RLS policies for public reading and authenticated mutations;
 - the safe public projections and transactional creation, voting, and claiming functions installed
   by `supabase/migrations/202607270001_conversation_identities.sql`;
+- the people and latest-reply fields the Community home draws its loops from, installed by
+  `supabase/migrations/202612270001_community_participants.sql` (safe to run more than once; until
+  it is applied each loop shows only the person who opened the conversation);
 - profile creation and counter-maintenance triggers used by the existing application.
 
 Before applying the migration to an existing project, run the read-only audit at
@@ -162,8 +165,8 @@ The frontend is set up for Vercel:
 2. Add the three environment variables shown above, using the production domain for
    `NEXT_PUBLIC_SITE_URL`.
 3. Add the production callback URL to Supabase Auth and to the Google/GitHub OAuth applications.
-4. Run the preflight audit and apply the committed identity migration to the production Supabase
-   project.
+4. Run the preflight audit, then apply the committed migrations to the production Supabase project
+   in filename order.
 5. Verify RLS and confirm the public projections expose no account IDs or private profile fields.
 6. Deploy, then repeat the authenticated smoke tests on the production URL.
 

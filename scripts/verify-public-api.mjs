@@ -90,6 +90,10 @@ if (threads.length) {
     ["public", "anonymous", "claimed"].includes(threads[0]?.author?.kind),
     "The Community payload does not use the conversation identity contract.",
   );
+  assert(
+    threads.every((thread) => Array.isArray(thread.participants)),
+    "The Community payload has no participants; apply 202612270001_community_participants.sql.",
+  );
   const conversationResult = await request(
     "/rest/v1/rpc/get_public_conversation",
     { p_thread_id: threads[0].id },
