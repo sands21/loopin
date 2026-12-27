@@ -20,9 +20,11 @@ the same idea: a conversation is intentionally left open for another person to e
   `Anonymous 01`.
 - Unlock the option to claim an anonymous identity when another member upvotes one of its
   contributions.
-- Search public conversations by title, context, or category.
+- Search conversations, replies, and the people who spoke by name, filtered by category.
+- See what is new since your last visit in Activity, and answer or upvote from there.
+- Open anyone's public profile, which lists only conversations they joined by name.
 - Sign in with email and password, Google, or GitHub.
-- Edit a public profile and upload an avatar.
+- Edit your name, picture, and bio, see your own anonymous conversations privately, and sign out.
 - Pin or lock conversations when signed in with a moderator account.
 
 Loopin deliberately does not invent trending modules, activity metrics, or fake community content
@@ -105,6 +107,9 @@ The application currently expects:
 - the people and latest-reply fields the Community home draws its loops from, installed by
   `supabase/migrations/202612270001_community_participants.sql` (safe to run more than once; until
   it is applied each loop shows only the person who opened the conversation);
+- search, Activity since the last visit, and public profiles, installed by
+  `supabase/migrations/202612270002_search_activity_profiles.sql` (safe to run more than once; until
+  it is applied those pages say the connection was lost);
 - profile creation and counter-maintenance triggers used by the existing application.
 
 Before applying the migration to an existing project, run the read-only audit at
@@ -145,11 +150,13 @@ The redesigned public community, conversation-level identity lifecycle, composer
 authentication, profile, positive upvoting, following, uploads, and light moderation flows are
 implemented. The project still has a few important limitations:
 
-- there is no automated test suite;
+- automated tests cover only small helpers, not the application's pages;
 - updates are fetch-and-refresh rather than realtime subscriptions;
-- Activity is currently a simple list of the signed-in member's conversations, not a notification
-  inbox;
-- Search currently covers conversations, not replies or people;
+- Activity covers replies in your conversations since your last visit, not moderation actions, and
+  sends no email or push notifications;
+- uploaded image addresses contain the uploader's account ID, so an image on an anonymous post can be
+  matched to that member's profile picture;
+- names are checked for duplicates in the app, not by a database rule;
 - replies support one nested level;
 - the complete base backend remains unreproducible until its earlier Supabase schema and policies
   are committed.

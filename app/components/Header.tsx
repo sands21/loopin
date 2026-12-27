@@ -79,25 +79,30 @@ export function Header() {
             <span>Loopin</span>
           </Link>
 
-          <form className="header-search" role="search" onSubmit={submitSearch}>
-            <label htmlFor="global-search" className="sr-only">
-              Search Loopin
-            </label>
-            <MagnifyingGlassIcon aria-hidden="true" />
-            <input
-              id="global-search"
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search conversations"
-            />
-          </form>
+          {pathname === "/search" ? (
+            <span className="header-search" />
+          ) : (
+            <form className="header-search" role="search" onSubmit={submitSearch}>
+              <label htmlFor="global-search" className="sr-only">
+                Search Loopin
+              </label>
+              <MagnifyingGlassIcon aria-hidden="true" />
+              <input
+                id="global-search"
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search conversations"
+              />
+            </form>
+          )}
 
           <nav className="header-actions" aria-label="Primary navigation">
             {user ? (
               <Link
                 href="/activity"
                 className="header-icon-button"
+                aria-current={pathname === "/activity" ? "page" : undefined}
                 aria-label={
                   claimableCount
                     ? `Activity, ${claimableCount} ${
@@ -129,7 +134,12 @@ export function Header() {
             {isLoading ? (
               <span className="header-avatar header-avatar-loading" aria-hidden="true" />
             ) : user ? (
-              <Link href="/profile" className="header-avatar" aria-label={`Open ${name}'s profile`}>
+              <Link
+                href="/profile"
+                className="header-avatar"
+                aria-label="Your profile"
+                aria-current={pathname === "/profile" ? "page" : undefined}
+              >
                 {displayInitials(name)}
               </Link>
             ) : null}

@@ -19,7 +19,6 @@ import {
   LockClosedIcon,
   PhotoIcon,
 } from "@heroicons/react/24/outline";
-import { formatDistanceToNow } from "date-fns";
 
 import { LoopMark } from "@/app/components/brand/LoopMark";
 import { CategoryMark } from "@/app/components/community/CategoryMark";
@@ -51,10 +50,7 @@ import {
   type Voice,
 } from "@/lib/voices";
 import { supabase } from "@/lib/supabase/client";
-
-function relativeDate(date: string) {
-  return formatDistanceToNow(new Date(date), { addSuffix: true });
-}
+import { relativeDate } from "@/lib/words";
 
 function authorName(author: PublicAuthor) {
   return author.isYou ? `${author.name} (you)` : author.name;
@@ -523,6 +519,15 @@ export function ConversationView({
       replyInputRef.current?.focus({ preventScroll: true });
     });
   };
+
+  // "Answer meera" in Activity opens this page ready to answer that reply.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("answer");
+    const post = id && postsById.get(id);
+    if (post) chooseReply(post);
+    // Only for the address the page was opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const copyLink = async () => {
     try {

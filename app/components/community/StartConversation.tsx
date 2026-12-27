@@ -38,15 +38,18 @@ export function StartConversation({
   userId,
   displayName,
   avatarUrl,
+  suggestedTitle,
 }: {
   userId: string | null;
   displayName: string | null;
   avatarUrl: string | null;
+  suggestedTitle: string;
 }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const [draft, setDraft] = useState<Draft>(emptyDraft);
+  const freshDraft = { ...emptyDraft, title: suggestedTitle.slice(0, TITLE_LIMIT) };
+  const [draft, setDraft] = useState<Draft>(freshDraft);
   const [foundDraft, setFoundDraft] = useState(false);
   const [clearedDraft, setClearedDraft] = useState<Draft | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -59,9 +62,12 @@ export function StartConversation({
   useEffect(() => {
     const saved = readDraft();
     if (!saved) return;
+    // A suggested title never replaces something already written.
+    const hasSaved = Boolean(saved.title.trim() || saved.content.trim());
+    if (!hasSaved && suggestedTitle) return;
     setDraft(saved);
-    setFoundDraft(Boolean(saved.title.trim() || saved.content.trim()));
-  }, []);
+    setFoundDraft(hasSaved);
+  }, [suggestedTitle]);
 
   useEffect(() => {
     if (!draft.savedAt) return;
@@ -81,7 +87,7 @@ export function StartConversation({
   const startOver = () => {
     forgetDraft();
     setClearedDraft(draft);
-    setDraft(emptyDraft);
+    setDraft(freshDraft);
     setFoundDraft(false);
     setPreviewing(false);
   };

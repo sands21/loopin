@@ -11,11 +11,14 @@ export function LoopRing({
   total,
   category,
   locked = false,
+  lit,
 }: {
   people: PublicPerson[];
   total: number;
   category: CommunityCategory;
   locked?: boolean;
+  /** When given, only these people stay bright. */
+  lit?: string[];
 }) {
   const sweep = Math.min(278, 60 + (people.length - 1) * 52);
   const start = 134 - sweep / 2;
@@ -40,7 +43,9 @@ export function LoopRing({
         return (
           <circle
             key={index}
-            className={anonymous ? "loop-ring-hollow" : "loop-ring-filled"}
+            className={`${anonymous ? "loop-ring-hollow" : "loop-ring-filled"} ${
+              lit && !lit.includes(person.name) ? "loop-dim" : ""
+            }`}
             cx={x}
             cy={y}
             r={anonymous ? 6.4 : 8.4}

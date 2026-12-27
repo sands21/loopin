@@ -5,11 +5,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowUpIcon } from "@heroicons/react/24/outline";
-import { formatDistanceToNow } from "date-fns";
 
 import { CategoryMark } from "@/app/components/community/CategoryMark";
 import { ConnectionLost } from "@/app/components/community/ConnectionLost";
 import { LoopRing } from "@/app/components/community/LoopRing";
+import { PersonName } from "@/app/components/community/PersonName";
+import { StartBox } from "@/app/components/community/StartBox";
 import { COMMUNITY_CATEGORIES, getCategoryDefinition } from "@/lib/community-categories";
 import type {
   CommunityCategory,
@@ -17,8 +18,9 @@ import type {
   PublicPerson,
   PublicThread,
 } from "@/lib/community-types";
-import { loopArc, pointOnLoop, seatAngles } from "@/lib/loop-geometry";
+import { pointOnLoop, seatAngles } from "@/lib/loop-geometry";
 import { voteOnThread } from "@/lib/utils";
+import { counted, relativeDate } from "@/lib/words";
 
 const lenses: Array<{ id: CommunityLens; label: string }> = [
   { id: "active", label: "Active" },
@@ -38,34 +40,6 @@ const boxSpans: Record<number, number[]> = {
 };
 const boxCorners = ["tl", "br", "tr", "bl", "tr"];
 const mostBoxes = 5;
-
-function relativeDate(value: string) {
-  return formatDistanceToNow(new Date(value), { addSuffix: true });
-}
-
-function counted(count: number, one: string, many: string) {
-  return `${count} ${count === 1 ? one : many}`;
-}
-
-function PersonName({ person }: { person: PublicPerson }) {
-  return (
-    <>
-      <strong>
-        {person.name}
-        {person.isYou ? " (you)" : ""}
-      </strong>
-      {person.isModerator ? <span className="mod-badge">MOD</span> : null}
-      {person.kind === "claimed" ? (
-        <span
-          className="claimed-badge"
-          title="Originally anonymous, then claimed by its author"
-        >
-          Claimed
-        </span>
-      ) : null}
-    </>
-  );
-}
 
 function LatestLine({ thread }: { thread: PublicThread }) {
   const reply = thread.latestReply;
@@ -310,29 +284,6 @@ function ThreadBox({
   );
 }
 
-function StartBox({ span }: { span: number }) {
-  const [dotX, dotY] = pointOnLoop(60, 47, -50);
-  return (
-    <Link href="/start" className={`thread-box start-box corner-br span-${span}`}>
-      <svg className="loop-ring" viewBox="0 0 120 120" aria-hidden="true">
-        <path
-          d={loopArc(60, 47, -6, 262)}
-          fill="none"
-          stroke="#fff"
-          strokeWidth="26"
-          strokeLinecap="round"
-        />
-        <circle className="open-seat" cx={dotX} cy={dotY} r="11" />
-      </svg>
-      <span className="start-box-title">The next loop is yours</span>
-      <span className="start-box-copy">
-        Start without your name. If your thought resonates, you can claim it, or
-        leave it anonymous.
-      </span>
-    </Link>
-  );
-}
-
 export function CommunityHome({
   initialThreads,
   isAuthenticated,
@@ -513,7 +464,10 @@ export function CommunityHome({
             onVote={handleVote}
           />
         ))}
-        <StartBox span={spans[boxes.length]} />
+        <StartBox className={`span-${spans[boxes.length]}`} title="The next loop is yours">
+          Start without your name. If your thought resonates, you can claim it, or
+          leave it anonymous.
+        </StartBox>
       </div>
 
       {rows.length ? (

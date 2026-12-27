@@ -7,7 +7,12 @@ export const metadata: Metadata = {
   title: "Start a conversation",
 };
 
-export default async function StartPage() {
+export default async function StartPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ title?: string | string[] }>;
+}) {
+  const { title } = await searchParams;
   const supabase = await createServerSupabaseClient();
   const {
     data: { user },
@@ -26,6 +31,7 @@ export default async function StartPage() {
       userId={user?.id ?? null}
       displayName={user ? profile?.display_name?.trim() || "Member" : null}
       avatarUrl={profile?.avatar_url ?? null}
+      suggestedTitle={typeof title === "string" ? title.trim() : ""}
     />
   );
 }

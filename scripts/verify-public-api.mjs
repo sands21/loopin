@@ -140,6 +140,45 @@ assert(
   "Anonymous callers can execute the private Activity function.",
 );
 
+const migration = "202612270002_search_activity_profiles.sql";
+const searchResult = await request("/rest/v1/rpc/search_public", {
+  p_query: "e",
+});
+assert(
+  searchResult.response.status !== 404,
+  `search_public is missing; apply ${migration}.`,
+);
+assert(
+  searchResult.response.ok && Array.isArray(searchResult.data?.people),
+  `search_public failed: ${JSON.stringify(searchResult.data)}`,
+);
+
+const profileResult = await request("/rest/v1/rpc/get_public_profile", {
+  p_name: searchResult.data.people[0]?.name ?? "nobody",
+});
+assert(
+  profileResult.response.ok,
+  `get_public_profile failed: ${JSON.stringify(profileResult.data)}`,
+);
+assert(
+  !/"(user_id|userId|email|claimUnlockedAt)"/.test(
+    JSON.stringify([searchResult.data, profileResult.data]),
+  ),
+  "Public search or profiles contain a private field.",
+);
+
+const markSeenResult = await request("/rest/v1/rpc/mark_activity_seen", {
+  p_read_at: new Date().toISOString(),
+});
+assert(
+  markSeenResult.response.status !== 404,
+  `mark_activity_seen is missing; apply ${migration}.`,
+);
+assert(
+  !markSeenResult.response.ok,
+  "Anonymous callers can execute the private mark_activity_seen function.",
+);
+
 console.log(
   `Public API verification passed (${threads.length} ${
     threads.length === 1 ? "conversation" : "conversations"

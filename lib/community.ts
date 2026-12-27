@@ -1,6 +1,14 @@
 import "server-only";
 
-import type { PublicThread } from "@/lib/community-types";
+import { cache } from "react";
+
+import type {
+  FoundPerson,
+  FoundReply,
+  MyActivity,
+  PublicProfile,
+  PublicThread,
+} from "@/lib/community-types";
 import { plainExcerpt } from "@/lib/excerpt";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -42,3 +50,59 @@ export async function getCommunityHomeData(): Promise<{
     failed: false,
   };
 }
+
+// These three need 202612270002_search_activity_profiles.sql.
+
+export async function searchPublic(query: string) {
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase.rpc("search_public", { p_query: query });
+  if (error || !data) {
+    console.error("Unable to search", error);
+    throw new Error("The search could not be completed.");
+  }
+  const found = data as {
+    conversations: Array<{ id: string; excerpt: string }>;
+    replies: FoundReply[];
+    people: FoundPerson[];
+  };
+  return {
+    ...found,
+    replies: found.replies.map((reply) => ({
+      ...reply,
+      excerpt: plainExcerpt(reply.excerpt),
+    })),
+  };
+}
+
+export async function getMyActivity(): Promise<MyActivity> {
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase.rpc("get_my_activity");
+  const activity = data as MyActivity | null;
+  if (error || !activity?.since) {
+    console.error("Unable to load the member's activity", error ?? "old database function");
+    throw new Error("Your activity could not be loaded.");
+  }
+  return {
+    ...activity,
+    conversations: activity.conversations.map((seat) => ({
+      ...seat,
+      latest: seat.latest && {
+        ...seat.latest,
+        excerpt: plainExcerpt(seat.latest.excerpt),
+        answered: seat.latest.answered && plainExcerpt(seat.latest.answered),
+      },
+    })),
+  };
+}
+
+export const getPublicProfile = cache(
+  async (name: string): Promise<PublicProfile | null> => {
+    const supabase = await createServerSupabaseClient();
+    const { data, error } = await supabase.rpc("get_public_profile", { p_name: name });
+    if (error) {
+      console.error("Unable to load the public profile", error);
+      throw new Error("The profile could not be loaded.");
+    }
+    return data as PublicProfile | null;
+  },
+);

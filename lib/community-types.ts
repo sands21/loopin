@@ -111,3 +111,69 @@ export interface ClaimableIdentity {
   claimUnlockedAt: string;
   contributionCount: number;
 }
+
+/** A conversation someone is in, and how they are in it. */
+export interface ConversationSeat {
+  id: string;
+  relation: "opened" | "replied" | "following";
+  joinedAt: string;
+}
+
+/** The same for the member themselves, with what only they may know. */
+export interface MySeat extends ConversationSeat {
+  /** Null when they are there by name. */
+  aliasNumber: number | null;
+  claimable: boolean;
+  newCount: number;
+  /** How many of the new replies answer something this member wrote. */
+  newToYou: number;
+  /** Names of the people who replied since the last visit. */
+  spoke: string[];
+  /** The newest reply to them, or the newest reply if none was to them. */
+  latest: {
+    id: string;
+    person: PublicPerson;
+    createdAt: string;
+    excerpt: string;
+    /** What they wrote that this answers, or null if it answers someone else. */
+    answered: string | null;
+    upvoteCount: number;
+    hasUpvoted: boolean;
+  } | null;
+}
+
+export interface MyActivity {
+  claimable: ClaimableIdentity[];
+  conversations: MySeat[];
+  since: string;
+  isFirstVisit: boolean;
+  readAt: string;
+}
+
+export interface PublicProfile {
+  name: string;
+  avatarUrl: string | null;
+  bio: string | null;
+  joinedAt: string;
+  isModerator: boolean;
+  isYou: boolean;
+  /** Only conversations by name, newest first. */
+  conversations: ConversationSeat[];
+}
+
+export interface FoundReply {
+  id: string;
+  threadId: string;
+  threadTitle: string;
+  category: CommunityCategory;
+  createdAt: string;
+  excerpt: string;
+  person: PublicPerson;
+  replyingTo: string | null;
+}
+
+export interface FoundPerson {
+  name: string;
+  avatarUrl: string | null;
+  conversationCount: number;
+}

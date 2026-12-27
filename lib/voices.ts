@@ -13,7 +13,9 @@ export function voiceKey(author: PublicAuthor) {
     : `${author.name}|${author.avatarUrl}|${Boolean(author.isYou)}`;
 }
 
-export function authorInitial(author: PublicAuthor) {
+export function authorInitial(
+  author: Pick<PublicAuthor, "name" | "aliasNumber" | "isAnonymous">,
+) {
   return author.isAnonymous
     ? String(author.aliasNumber ?? 0).padStart(2, "0")
     : author.name.slice(0, 1).toUpperCase();
