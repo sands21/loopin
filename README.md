@@ -100,7 +100,8 @@ Open [http://localhost:3000](http://localhost:3000).
 The application currently expects:
 
 - `profiles`, `threads`, `posts`, `votes`, and `thread_follows` tables;
-- a public `uploads` Storage bucket with suitable upload policies;
+- a public `uploads` Storage bucket where signed-in members can add files under `images/`; run
+  `supabase/migrations/202612270003_private_upload_list.sql` so nobody can list everyone's files;
 - RLS policies for public reading and authenticated mutations;
 - the safe public projections and transactional creation, voting, and claiming functions installed
   by `supabase/migrations/202607270001_conversation_identities.sql`;
@@ -154,8 +155,7 @@ implemented. The project still has a few important limitations:
 - updates are fetch-and-refresh rather than realtime subscriptions;
 - Activity covers replies in your conversations since your last visit, not moderation actions, and
   sends no email or push notifications;
-- uploaded image addresses contain the uploader's account ID, so an image on an anonymous post can be
-  matched to that member's profile picture;
+- pictures are redrawn before upload to remove hidden details such as location, but GIFs are not;
 - names are checked for duplicates in the app, not by a database rule;
 - replies support one nested level;
 - the complete base backend remains unreproducible until its earlier Supabase schema and policies

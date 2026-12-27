@@ -167,6 +167,22 @@ assert(
   "Public search or profiles contain a private field.",
 );
 
+assert(
+  !/\/object\/public\/uploads\/[^"]*[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\//i.test(
+    JSON.stringify([communityResult.data, searchResult.data, profileResult.data]),
+  ),
+  "A public image address contains an account ID.",
+);
+
+const fileListResult = await request("/storage/v1/object/list/uploads", {
+  prefix: "",
+  limit: 1,
+});
+assert(
+  !Array.isArray(fileListResult.data) || fileListResult.data.length === 0,
+  "Anyone can list every uploaded file.",
+);
+
 const markSeenResult = await request("/rest/v1/rpc/mark_activity_seen", {
   p_read_at: new Date().toISOString(),
 });

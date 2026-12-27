@@ -7,6 +7,7 @@ import { ProfilePicture } from "@/app/components/community/ProfileView";
 import { SeatLoop } from "@/app/components/community/SeatLoop";
 import { loopArc, pointOnLoop } from "@/lib/loop-geometry";
 import { supabase } from "@/lib/supabase/client";
+import { uploadImage } from "@/lib/upload-image";
 
 const BIO_LIMIT = 280;
 
@@ -86,13 +87,13 @@ export function ProfileEditor({
     }
     setUploading(true);
     setError(null);
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
-    const path = `avatars/${profile.userId}/${crypto.randomUUID()}-${safeName}`;
-    const bucket = supabase.storage.from("uploads");
-    const { error: uploadError } = await bucket.upload(path, file);
-    if (uploadError) setError("That picture did not upload. Try it again.");
-    else setAvatarUrl(bucket.getPublicUrl(path).data.publicUrl);
-    setUploading(false);
+    try {
+      setAvatarUrl(await uploadImage(file));
+    } catch (uploadError) {
+      setError((uploadError as Error).message);
+    } finally {
+      setUploading(false);
+    }
   };
 
   const save = async (event: FormEvent) => {

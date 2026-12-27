@@ -27,7 +27,7 @@ import {
   saveDraft,
   type Draft,
 } from "@/lib/start-draft";
-import { supabase } from "@/lib/supabase/client";
+import { uploadImage } from "@/lib/upload-image";
 
 const TITLE_LIMIT = 140;
 const TITLE_PROMPT = "What do you want to talk about?";
@@ -107,7 +107,7 @@ export function StartConversation({
     inputRef.current?.click();
   };
 
-  const uploadImage = async (event: ChangeEvent<HTMLInputElement>) => {
+  const addImage = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!userId || !file) return;
@@ -120,15 +120,7 @@ export function StartConversation({
     setUploading(true);
     setImageError(null);
     try {
-      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
-      const path = `${userId}/${crypto.randomUUID()}-${safeName}`;
-      const { error: uploadError } = await supabase.storage
-        .from("uploads")
-        .upload(path, file);
-      if (uploadError) throw uploadError;
-
-      const { data } = supabase.storage.from("uploads").getPublicUrl(path);
-      updateDraft("imageUrl", data.publicUrl);
+      updateDraft("imageUrl", await uploadImage(file));
     } catch (uploadError) {
       setImageError(
         uploadError instanceof Error
@@ -468,7 +460,7 @@ export function StartConversation({
                 type="file"
                 accept="image/*"
                 hidden
-                onChange={uploadImage}
+                onChange={addImage}
               />
               {imageError ? (
                 <p className="start-error" role="alert">

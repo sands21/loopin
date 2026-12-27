@@ -50,6 +50,7 @@ import {
   type Voice,
 } from "@/lib/voices";
 import { supabase } from "@/lib/supabase/client";
+import { uploadImage } from "@/lib/upload-image";
 import { relativeDate } from "@/lib/words";
 
 function authorName(author: PublicAuthor) {
@@ -554,13 +555,9 @@ export function ConversationView({
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) return;
-      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
-      const path = `${user.id}/${crypto.randomUUID()}-${safeName}`;
-      const { error } = await supabase.storage.from("uploads").upload(path, file);
-      if (error) throw error;
-      setReplyImage(supabase.storage.from("uploads").getPublicUrl(path).data.publicUrl);
-    } catch {
-      setMessage("The image could not be uploaded.");
+      setReplyImage(await uploadImage(file));
+    } catch (uploadError) {
+      setMessage((uploadError as Error).message);
     } finally {
       setBusy(false);
     }
