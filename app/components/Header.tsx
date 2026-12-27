@@ -66,10 +66,9 @@ export function Header() {
 
   const name = profile?.display_name || user?.email?.split("@")[0] || "Member";
   const startHref = "/start";
-  // Home and the sign-in pages have nowhere more specific to return to.
-  const signInHref = ["/", "/login", "/register"].includes(pathname)
-    ? "/login"
-    : `/login?next=${encodeURIComponent(pathname)}`;
+  const signingIn = ["/login", "/register", "/reset-password"].includes(pathname);
+  const signInHref =
+    pathname === "/" ? "/login" : `/login?next=${encodeURIComponent(pathname)}`;
 
   return (
     <>
@@ -112,13 +111,18 @@ export function Header() {
                   <span className="activity-count">{claimableCount}</span>
                 ) : null}
               </Link>
-            ) : (
+            ) : signingIn ? null : (
               <Link href={signInHref} className="header-text-link">
                 Sign in
               </Link>
             )}
             {pathname === startHref ? null : (
-              <Link href={startHref} className="button button-primary header-start">
+              <Link
+                href={startHref}
+                className={`button button-primary header-start ${
+                  signingIn ? "header-start-quiet" : ""
+                }`}
+              >
                 Start
               </Link>
             )}
@@ -183,7 +187,9 @@ export function Header() {
         ) : (
           <Link
             href={signInHref}
-            aria-current={pathname === "/login" ? "page" : undefined}
+            aria-current={signingIn ? "page" : undefined}
+            // Already here. Following the link would forget where they came from.
+            onClick={(event) => signingIn && event.preventDefault()}
           >
             <UserCircleIcon />
             <span>Sign in</span>

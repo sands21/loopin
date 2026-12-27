@@ -1369,238 +1369,6 @@ select:focus-visible {
   font-size: 13px;
 }
 
-/* Authentication */
-
-.auth-page {
-  display: grid;
-  width: min(1080px, calc(100% - 48px));
-  min-height: 680px;
-  margin: 34px auto 72px;
-  grid-template-columns: minmax(0, 1.05fr) minmax(380px, 0.95fr);
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 28px;
-  background: var(--surface);
-}
-
-.auth-intro {
-  position: relative;
-  min-height: 680px;
-  overflow: hidden;
-  padding: 56px;
-  color: var(--butter-ink);
-  background: var(--butter);
-  isolation: isolate;
-}
-
-.auth-intro-lilac {
-  color: var(--lilac-ink);
-  background: var(--lilac);
-}
-
-.auth-intro > svg {
-  width: 42px;
-  height: 42px;
-  margin-bottom: 80px;
-  color: var(--loop-blue);
-}
-
-.auth-intro .section-kicker {
-  margin-bottom: 10px;
-  color: inherit;
-}
-
-.auth-intro h1 {
-  position: relative;
-  z-index: 2;
-  max-width: 500px;
-  margin: 0;
-  font-family: "GT Maru", "Instrument Sans Variable", sans-serif;
-  font-size: clamp(44px, 5.2vw, 70px);
-  font-variation-settings: "wght" 640;
-  font-weight: 650;
-  letter-spacing: -0.055em;
-  line-height: 0.98;
-}
-
-.auth-intro > p:last-of-type {
-  position: relative;
-  z-index: 2;
-  max-width: 430px;
-  margin: 20px 0 0;
-  font-size: 16px;
-}
-
-.auth-loop-art {
-  position: absolute;
-  right: -110px;
-  bottom: -120px;
-  width: 390px;
-  height: 390px;
-  color: var(--loop-blue);
-  opacity: 0.92;
-}
-
-.auth-loop-art svg {
-  width: 100%;
-  height: 100%;
-}
-
-.auth-panel {
-  display: flex;
-  max-width: 470px;
-  width: 100%;
-  justify-self: center;
-  flex-direction: column;
-  justify-content: center;
-  padding: 52px;
-}
-
-.auth-panel > div:first-child h2 {
-  margin: 0;
-  font-family: "GT Maru", "Instrument Sans Variable", sans-serif;
-  font-size: 32px;
-  font-weight: 650;
-  letter-spacing: -0.04em;
-}
-
-.auth-panel > div:first-child p {
-  margin: 6px 0 0;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.auth-message {
-  margin: 18px 0 0;
-  border-radius: 12px;
-  padding: 11px 12px;
-  font-size: 12px;
-}
-
-.auth-error {
-  color: var(--coral-ink);
-  background: var(--coral);
-}
-
-.auth-success {
-  color: var(--mint-ink);
-  background: var(--mint);
-}
-
-.provider-buttons {
-  display: grid;
-  gap: 8px;
-  margin-top: 26px;
-}
-
-.provider-buttons button {
-  display: flex;
-  min-height: 46px;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  border: 1px solid var(--line-strong);
-  border-radius: 13px;
-  color: var(--ink);
-  background: white;
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 680;
-}
-
-.provider-buttons button:hover:not(:disabled) {
-  border-color: #b9b0a3;
-  background: #f8f4ed;
-}
-
-.provider-buttons button:disabled {
-  cursor: wait;
-  opacity: 0.55;
-}
-
-.provider-buttons button > span {
-  display: grid;
-  width: 23px;
-  height: 23px;
-  border-radius: 8px;
-  color: white;
-  background: var(--ink);
-  place-items: center;
-  font-size: 8px;
-  font-weight: 800;
-}
-
-.provider-buttons button > .google-mark {
-  color: #4285f4;
-  background: #f1f5ff;
-  font-size: 12px;
-}
-
-.auth-divider {
-  position: relative;
-  margin: 23px 0;
-  border-top: 1px solid var(--line);
-  text-align: center;
-}
-
-.auth-divider span {
-  position: relative;
-  top: -10px;
-  padding: 0 10px;
-  color: var(--quiet);
-  background: var(--surface);
-  font-size: 11px;
-}
-
-.auth-form {
-  display: grid;
-  gap: 15px;
-}
-
-.auth-form label {
-  display: grid;
-  gap: 7px;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.auth-form input {
-  min-height: 48px;
-  border: 1px solid var(--line-strong);
-  border-radius: 13px;
-  padding: 0 13px;
-  color: var(--ink);
-  background: white;
-}
-
-.auth-form input:focus {
-  border-color: var(--loop-blue);
-  outline: none;
-  box-shadow: 0 0 0 4px rgb(75 99 212 / 0.1);
-}
-
-.auth-submit {
-  width: 100%;
-  margin-top: 4px;
-}
-
-.auth-submit:disabled {
-  cursor: wait;
-  opacity: 0.58;
-}
-
-.auth-switch {
-  margin: 20px 0 0;
-  color: var(--muted);
-  font-size: 12px;
-  text-align: center;
-}
-
-.auth-switch a {
-  color: var(--loop-blue-deep);
-  font-weight: 700;
-}
-
 /* Profile */
 
 .profile-page {
@@ -2007,50 +1775,6 @@ select:focus-visible {
 
   .search-zero .button {
     grid-column: 1 / -1;
-  }
-
-  .auth-page {
-    width: calc(100% - 24px);
-    min-height: 0;
-    margin-top: 12px;
-    margin-bottom: 96px;
-    grid-template-columns: 1fr;
-    border-radius: 24px;
-  }
-
-  .auth-intro {
-    min-height: 280px;
-    padding: 28px;
-  }
-
-  .auth-intro > svg {
-    width: 31px;
-    height: 31px;
-    margin-bottom: 30px;
-  }
-
-  .auth-intro h1 {
-    max-width: 420px;
-    font-size: clamp(38px, 11vw, 52px);
-  }
-
-  .auth-intro > p:last-of-type {
-    max-width: 350px;
-    margin-top: 14px;
-    font-size: 14px;
-  }
-
-  .auth-loop-art {
-    right: -86px;
-    bottom: -110px;
-    width: 260px;
-    height: 260px;
-    opacity: 0.52;
-  }
-
-  .auth-panel {
-    max-width: none;
-    padding: 30px 24px 34px;
   }
 
   .profile-page {
@@ -3409,6 +3133,397 @@ select:focus-visible {
   font-size: 15px;
 }
 
+/* On the sign-in pages the submit box is the one strong blue. */
+.header-start-quiet {
+  color: var(--loop-blue-deep);
+  background: var(--loop-blue-soft);
+}
+.header-start-quiet:hover {
+  color: #fff;
+}
+
+/* Sign in: beside the conversation or draft that sent them here. */
+
+.sign-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 440px;
+  gap: 10px;
+}
+.sign-head {
+  --ring: 400px;
+  --inset: 34px;
+  position: relative;
+  display: flex;
+  min-height: 640px;
+  flex-direction: column;
+  border-radius: 28px;
+  border-top-right-radius: calc(var(--ring) / 2 + var(--inset));
+  padding: 22px 40px 38px;
+  background: var(--box);
+}
+.sign-head h1,
+.sign-form h2 {
+  margin: 0;
+  font-family: "GT Maru", "Instrument Sans Variable", sans-serif;
+  font-weight: 640;
+  letter-spacing: -0.035em;
+}
+.sign-head h1 {
+  max-width: calc(100% - var(--ring) - 8px);
+  margin-top: 34px;
+  font-size: 60px;
+  line-height: 1;
+  text-wrap: balance;
+}
+.sign-about,
+.sign-reason {
+  margin: auto 0 0;
+  padding-top: 24px;
+}
+.sign-reason {
+  max-width: 34em;
+  font-size: 22px;
+  line-height: 1.4;
+}
+.sign-about p {
+  margin: 0 0 8px;
+  color: var(--box-ink);
+  font-weight: 660;
+}
+.sign-about strong {
+  display: block;
+  font-size: 38px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.sign-loop .voice-seat {
+  cursor: default;
+}
+.sign-loop .voice-seat:hover {
+  transform: translate(-50%, -50%);
+}
+.sign-loop-mark {
+  position: absolute;
+  inset: 35.5%;
+  width: 29%;
+  height: 29%;
+  color: var(--box-ink);
+}
+.sign-loop .sign-loop-mark path {
+  stroke: currentColor;
+  stroke-width: 6;
+}
+/* Drawn from the seat to the loop, so a negative offset grows it outwards. */
+.sign-loop .sign-loop-reach {
+  visibility: hidden;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: -1;
+  transition:
+    stroke-dashoffset 320ms cubic-bezier(0.3, 0.7, 0.2, 1),
+    visibility 0s 320ms;
+}
+.sign-loop[data-arriving="true"] .sign-loop-reach {
+  visibility: visible;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 320ms cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.sign-loop .voice-seat-open {
+  color: #fff;
+  transition:
+    transform 180ms ease,
+    background-color 200ms ease;
+}
+.sign-loop .voice-seat-open > span {
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+.sign-page:has(.sign-submit:not(:disabled):hover) .voice-seat-open,
+.sign-page:has(.sign-submit:focus-visible) .voice-seat-open {
+  transform: translate(-50%, -50%) scale(1.18);
+}
+.sign-loop[data-arriving="true"] .voice-seat-open {
+  background: var(--ink);
+}
+.sign-loop[data-arriving="true"] .voice-seat-open > span {
+  opacity: 1;
+}
+
+.sign-side {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 10px;
+}
+.sign-side-short {
+  grid-template-rows: auto 1fr;
+}
+.sign-form {
+  min-width: 0;
+  border-radius: 28px;
+  padding: 28px 28px 30px;
+  background: #efe7d9;
+}
+.sign-form h2 {
+  font-size: 32px;
+  line-height: 1.08;
+  scroll-margin-top: 100px;
+}
+.sign-form h2:focus {
+  outline: none;
+}
+.sign-form p {
+  margin: 0;
+}
+.sign-switch a,
+.sign-switch button,
+.sign-label button,
+.sign-hint a,
+.sign-hint button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--ink);
+  font-weight: 640;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sign-switch a:hover,
+.sign-switch button:hover,
+.sign-label button:hover,
+.sign-hint a:hover,
+.sign-hint button:hover {
+  color: var(--loop-blue-deep);
+}
+.sign-form .sign-account {
+  margin: 10px 0 6px;
+  overflow-wrap: anywhere;
+}
+
+.sign-providers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+.sign-providers p {
+  grid-column: 1 / -1;
+  font-weight: 660;
+}
+.sign-providers button,
+.sign-choices button {
+  display: flex;
+  min-height: 50px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 14px;
+  padding: 0 18px;
+  background: #fff;
+  font-weight: 660;
+}
+.sign-providers button:hover:not(:disabled),
+.sign-choices button:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 2px #8c8270;
+}
+.sign-providers button:disabled,
+.sign-choices button:disabled {
+  color: #5f6470;
+  background: #f8f3ea;
+  cursor: default;
+}
+.sign-providers svg {
+  width: 21px;
+  height: 21px;
+}
+.sign-form .sign-or {
+  margin: 20px 0 4px;
+  color: #565b66;
+}
+
+.sign-label {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-weight: 660;
+}
+.sign-label button {
+  font-size: 15px;
+}
+.sign-form input {
+  display: block;
+  width: 100%;
+  height: 50px;
+  border: 0;
+  border-radius: 14px;
+  padding: 0 16px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1.5px #8c8270;
+  font-size: 17px;
+}
+.sign-form input[hidden] {
+  display: none;
+}
+.sign-form input[aria-invalid] {
+  box-shadow: inset 0 0 0 2px #a1332a;
+}
+.sign-form :focus-visible {
+  outline: 3px solid var(--loop-blue);
+  outline-offset: 2px;
+}
+.sign-password {
+  position: relative;
+}
+.sign-form .sign-password input {
+  padding-right: 78px;
+}
+.sign-password button {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  height: 44px;
+  border-radius: 12px;
+  padding: 0 14px;
+  font-size: 15px;
+  font-weight: 640;
+}
+.sign-password button:hover {
+  background: #f3ede3;
+}
+.sign-form .sign-hint {
+  margin-top: 7px;
+  color: #50555f;
+  font-size: 15px;
+}
+/* Padding, not height, so a link inside a sentence keeps the line spacing. */
+.sign-form .sign-hint :is(a, button) {
+  display: inline;
+  padding: 13px 0;
+}
+.sign-form .sign-error {
+  display: flex;
+  gap: 9px;
+  margin-top: 10px;
+  color: #8c2a22;
+  font-size: 15px;
+  font-weight: 560;
+}
+.sign-error svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin-top: 1px;
+  fill: currentColor;
+}
+.sign-error path {
+  stroke: #fff;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.start-open.sign-submit {
+  min-height: 148px;
+  justify-content: center;
+  border-bottom-right-radius: 74px;
+  padding: 22px 150px 22px 28px;
+  animation: none;
+}
+.sign-submit strong {
+  max-width: none;
+  font-size: 34px;
+}
+.start-open.sign-submit svg {
+  right: 22px;
+  bottom: 22px;
+  width: 104px;
+  height: 104px;
+  overflow: visible;
+}
+
+@media (min-width: 1041px) {
+  .sign-side-short .start-open.sign-submit {
+    justify-content: flex-start;
+    border-bottom-right-radius: 92px;
+    padding: 24px 28px;
+  }
+  .sign-side-short .start-open.sign-submit svg {
+    right: 20px;
+    bottom: 20px;
+    width: 144px;
+    height: 144px;
+  }
+}
+
+.sign-sent {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border-bottom-right-radius: 110px;
+  font-size: 18px;
+}
+.sign-sent b {
+  overflow-wrap: anywhere;
+}
+.sign-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 16px;
+}
+.sign-again {
+  font-size: 15px;
+  font-weight: 560;
+}
+.sign-again:empty {
+  display: none;
+}
+.sign-sent > svg {
+  width: 150px;
+  height: 150px;
+  flex: none;
+  margin: auto 6px 6px auto;
+}
+.sign-sent .loop-ring-free {
+  stroke: #b3a892;
+}
+
+@media (max-width: 1279px) {
+  .sign-page {
+    grid-template-columns: minmax(0, 1fr) 400px;
+  }
+  .sign-head {
+    --ring: 300px;
+  }
+  .sign-head h1 {
+    font-size: 42px;
+  }
+  .sign-about strong {
+    font-size: 32px;
+  }
+}
+
+@media (max-width: 1040px) {
+  .sign-page {
+    max-width: 640px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sign-head {
+    --ring: 230px;
+    --inset: 24px;
+    min-height: 0;
+    padding: 16px 28px 28px;
+  }
+  .sign-head h1 {
+    min-height: 176px;
+    margin-top: 20px;
+    font-size: 44px;
+  }
+}
+
 @media (max-width: 1100px) {
   .thread-box {
     --ring: 130px;
@@ -3838,6 +3953,92 @@ select:focus-visible {
   }
   .start-saved {
     padding: 10px 22px;
+  }
+
+  .sign-page,
+  .sign-side {
+    gap: 8px;
+  }
+  .sign-head {
+    --ring: 148px;
+    --inset: 18px;
+    border-radius: 24px;
+    border-top-right-radius: calc(var(--ring) / 2 + var(--inset));
+    padding: 12px 20px 20px;
+  }
+  .sign-head .conversation-back {
+    position: static;
+    max-width: calc(100% - var(--ring) - 4px);
+    font-size: 16px;
+  }
+  .sign-head h1 {
+    min-height: 102px;
+    margin-top: 8px;
+    font-size: clamp(23px, 14cqw - 19.5px, 33px);
+  }
+  .sign-about,
+  .sign-reason {
+    padding-top: 18px;
+  }
+  .sign-reason {
+    font-size: 17px;
+  }
+  .sign-about p {
+    display: none;
+  }
+  .sign-about strong {
+    font-size: 23px;
+    letter-spacing: -0.022em;
+    line-height: 1.15;
+  }
+  .sign-loop .voice-seat,
+  .sign-head .start-loop .voice-seat {
+    width: 15%;
+    font-size: 9px;
+  }
+  .sign-form {
+    border-radius: 24px;
+    padding: 18px 20px 20px;
+  }
+  .sign-form h2 {
+    font-size: 28px;
+  }
+  .sign-switch {
+    margin-top: -6px;
+  }
+  .sign-providers {
+    margin-top: 0;
+    gap: 5px 8px;
+  }
+  .sign-form .sign-or {
+    margin: 12px 0 0;
+  }
+  .sign-label {
+    min-height: 36px;
+    margin-top: 2px;
+  }
+  .start-open.sign-submit {
+    min-height: 104px;
+    border-radius: 24px;
+    border-bottom-right-radius: 60px;
+    padding: 18px 124px 18px 22px;
+  }
+  .sign-submit strong {
+    font-size: 30px;
+  }
+  .start-open.sign-submit svg {
+    right: 18px;
+    bottom: 10px;
+    width: 84px;
+    height: 84px;
+  }
+  .sign-sent {
+    border-bottom-right-radius: 84px;
+    font-size: 17px;
+  }
+  .sign-sent > svg {
+    width: 112px;
+    height: 112px;
   }
 }
 

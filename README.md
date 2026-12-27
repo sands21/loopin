@@ -116,13 +116,16 @@ The complete base Supabase schema, earlier policies, triggers, and seed data are
 in this repository**, so a fresh Supabase project still cannot be bootstrapped from the codebase
 alone. The committed identity migration targets an existing compatible Loopin backend.
 
-For Google or GitHub authentication, enable the provider in Supabase and add these allowed redirect
-URLs:
+Google, GitHub, email confirmation, and password reset links all return through one address. Enable
+the providers in Supabase and add these allowed redirect URLs. The ending lets a link carry the page
+someone was on:
 
 ```text
-http://localhost:3000/auth/callback
-https://your-production-domain.com/auth/callback
+http://localhost:3000/auth/callback**
+https://your-production-domain.com/auth/callback**
 ```
+
+Emailed links work once, and only in the browser that asked for them.
 
 Also add the matching site URLs to the provider's own OAuth application settings.
 
@@ -152,7 +155,7 @@ implemented. The project still has a few important limitations:
   are committed.
 
 Before deploying publicly, run `npm run lint` and `npm run build`, then smoke-test registration,
-email confirmation, both OAuth providers, public/anonymous conversation entry, first external
+email confirmation, password reset, both OAuth providers, public/anonymous conversation entry, first external
 upvote unlocking, vote removal preserving the unlock, claiming all contributions, replies,
 uploads, following, profile updates, and moderator actions against the production Supabase
 project.

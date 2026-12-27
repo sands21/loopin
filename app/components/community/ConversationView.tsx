@@ -43,33 +43,21 @@ import {
   voteOnPost,
   voteOnThread,
 } from "@/lib/utils";
+import {
+  authorInitial,
+  findVoices,
+  mostSeats,
+  voiceKey,
+  type Voice,
+} from "@/lib/voices";
 import { supabase } from "@/lib/supabase/client";
 
 function relativeDate(date: string) {
   return formatDistanceToNow(new Date(date), { addSuffix: true });
 }
 
-const voiceColours = 6;
-const mostSeats = 12;
-
-type Voice = { author: PublicAuthor; key: string; colour: number };
-
-// shortcut: public names are the only public identifier, so two members sharing a
-// name and picture count as one voice; key on usernames once they are unique.
-function voiceKey(author: PublicAuthor) {
-  return author.isAnonymous
-    ? `anonymous-${author.aliasNumber}`
-    : `${author.name}|${author.avatarUrl}|${Boolean(author.isYou)}`;
-}
-
 function authorName(author: PublicAuthor) {
   return author.isYou ? `${author.name} (you)` : author.name;
-}
-
-function authorInitial(author: PublicAuthor) {
-  return author.isAnonymous
-    ? String(author.aliasNumber ?? 0).padStart(2, "0")
-    : author.name.slice(0, 1).toUpperCase();
 }
 
 function Avatar({ author }: { author: PublicAuthor }) {
@@ -410,18 +398,12 @@ export function ConversationView({
         ).padStart(2, "0")}`
       : conversation.viewer.displayName || "Your public identity";
   const { voices, colourOf } = useMemo(() => {
-    const found = new Map<string, Voice>();
-    for (const { author } of [conversation.thread, ...conversation.posts]) {
-      const key = voiceKey(author);
-      if (!found.has(key)) {
-        found.set(key, { author, key, colour: found.size % voiceColours });
-      }
-    }
+    const found = findVoices(conversation);
     return {
       voices: [...found.values()],
       colourOf: (author: PublicAuthor) => found.get(voiceKey(author))!.colour,
     };
-  }, [conversation.posts, conversation.thread]);
+  }, [conversation]);
   // A claim changes a voice's key, so ignore a pick that no longer exists.
   const voice = voices.some(({ key }) => key === pickedVoice) ? pickedVoice : null;
   const isDimmed = (author: PublicAuthor) =>

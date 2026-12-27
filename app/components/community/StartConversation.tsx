@@ -16,78 +16,23 @@ import {
 } from "@heroicons/react/24/outline";
 
 import { CategoryMark } from "@/app/components/community/CategoryMark";
+import { StartLoop } from "@/app/components/community/StartLoop";
 import { COMMUNITY_CATEGORIES } from "@/lib/community-categories";
 import { createConversation } from "@/lib/community-actions";
-import type {
-  CommunityCategory,
-  IdentityEntryMode,
-} from "@/lib/community-types";
 import { loopArc, pointOnLoop } from "@/lib/loop-geometry";
+import {
+  emptyDraft,
+  forgetDraft,
+  readDraft,
+  saveDraft,
+  type Draft,
+} from "@/lib/start-draft";
 import { supabase } from "@/lib/supabase/client";
 
-const DRAFT_KEY = "loopin:new-conversation";
 const TITLE_LIMIT = 140;
 const TITLE_PROMPT = "What do you want to talk about?";
 const OPENING_PROMPT =
   "Give people enough to answer. What happened, and what do you want to know?";
-
-type Draft = {
-  title: string;
-  content: string;
-  category: CommunityCategory | null;
-  entryMode: IdentityEntryMode | null;
-  imageUrl: string | null;
-  savedAt: number | null;
-};
-
-const emptyDraft: Draft = {
-  title: "",
-  content: "",
-  category: null,
-  entryMode: null,
-  imageUrl: null,
-  savedAt: null,
-};
-
-function forgetDraft() {
-  try {
-    window.localStorage.removeItem(DRAFT_KEY);
-  } catch {
-    // Storage can be blocked. That must not look like a failed post.
-  }
-}
-
-/** The new conversation's loop: the open seat moves on once you take yours. */
-function StartLoop({
-  category,
-  seat,
-  anonymous,
-}: {
-  category: CommunityCategory | null;
-  seat: string | null;
-  anonymous: boolean;
-}) {
-  const [openX, openY] = pointOnLoop(200, 168, 134);
-  const [seatX, seatY] = pointOnLoop(50, 42, 134);
-  return (
-    <div className="start-loop" data-seated={Boolean(seat)} aria-hidden="true">
-      <svg viewBox="0 0 400 400">
-        <circle className="loop-ring-free" cx="200" cy="200" r="168" />
-        <path className="start-loop-track" d={loopArc(200, 168, 110, 158)} />
-        <circle className="start-loop-open" cx={openX} cy={openY} r="25" />
-      </svg>
-      {category ? <CategoryMark category={category} /> : null}
-      {seat ? (
-        <span
-          className={`voice-seat voice-0 ${anonymous ? "anonymous" : ""}`}
-          style={{ left: `${seatX}%`, top: `${seatY}%` }}
-        >
-          {seat}
-        </span>
-      ) : null}
-    </div>
-  );
-}
 
 export function StartConversation({
   userId,
@@ -112,33 +57,16 @@ export function StartConversation({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(DRAFT_KEY);
-      if (!saved) return;
-      const parsed = JSON.parse(saved) as Partial<Draft> & {
-        isAnonymous?: boolean;
-      };
-      setDraft({
-        ...emptyDraft,
-        ...parsed,
-        entryMode:
-          parsed.entryMode ??
-          (typeof parsed.isAnonymous === "boolean"
-            ? parsed.isAnonymous
-              ? "anonymous"
-              : "public"
-            : null),
-      });
-      setFoundDraft(Boolean(parsed.title?.trim() || parsed.content?.trim()));
-    } catch {
-      // A broken local draft should never block the composer.
-    }
+    const saved = readDraft();
+    if (!saved) return;
+    setDraft(saved);
+    setFoundDraft(Boolean(saved.title.trim() || saved.content.trim()));
   }, []);
 
   useEffect(() => {
     if (!draft.savedAt) return;
     try {
-      window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+      saveDraft(draft);
       setSaveFailed(false);
     } catch {
       setSaveFailed(true);
