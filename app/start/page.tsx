@@ -16,7 +16,7 @@ export default async function StartPage() {
   const { data: profile } = user
     ? await supabase
         .from("profiles")
-        .select("display_name")
+        .select("display_name,avatar_url")
         .eq("id", user.id)
         .single()
     : { data: null };
@@ -25,6 +25,7 @@ export default async function StartPage() {
     <StartConversation
       userId={user?.id ?? null}
       displayName={user ? profile?.display_name?.trim() || "Member" : null}
+      avatarUrl={profile?.avatar_url ?? null}
     />
   );
 }

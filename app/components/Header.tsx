@@ -66,6 +66,10 @@ export function Header() {
 
   const name = profile?.display_name || user?.email?.split("@")[0] || "Member";
   const startHref = "/start";
+  // Home and the sign-in pages have nowhere more specific to return to.
+  const signInHref = ["/", "/login", "/register"].includes(pathname)
+    ? "/login"
+    : `/login?next=${encodeURIComponent(pathname)}`;
 
   return (
     <>
@@ -109,13 +113,15 @@ export function Header() {
                 ) : null}
               </Link>
             ) : (
-              <Link href="/login" className="header-text-link">
+              <Link href={signInHref} className="header-text-link">
                 Sign in
               </Link>
             )}
-            <Link href={startHref} className="button button-primary header-start">
-              Start
-            </Link>
+            {pathname === startHref ? null : (
+              <Link href={startHref} className="button button-primary header-start">
+                Start
+              </Link>
+            )}
             {isLoading ? (
               <span className="header-avatar header-avatar-loading" aria-hidden="true" />
             ) : user ? (
@@ -176,7 +182,7 @@ export function Header() {
           </>
         ) : (
           <Link
-            href="/login"
+            href={signInHref}
             aria-current={pathname === "/login" ? "page" : undefined}
           >
             <UserCircleIcon />
